@@ -35,17 +35,24 @@ if ($nodeVersion -match '^v\d+\.') { Add-Result 'Node.js' 'PASS' $nodeVersion } 
 if ($pnpmVersion -match '^\d+\.') { Add-Result 'pnpm' 'PASS' $pnpmVersion } else { Add-Result 'pnpm' 'FAIL' $pnpmVersion }
 
 Write-Host '== Database ==' -ForegroundColor Cyan
+$dbReady = $false
 if (-not (Test-Path (Join-Path $PgBin 'pg_isready.exe'))) {
   Add-Result 'PostgreSQL binary' 'FAIL' "not found under $PgBin"
 } else {
   & (Join-Path $PgBin 'pg_isready.exe') -h 127.0.0.1 -p $Port 2>$null | Out-Null
-  if ($LASTEXITCODE -eq 0) {
+  if ($LASTEXITCODE -eq 0) { $dbReady = $true }
+
+  if ($dbReady) {
     Add-Result 'PostgreSQL ready' 'PASS' "127.0.0.1:$Port"
   } else {
-    Add-Result 'PostgreSQL ready' 'FAIL' "not accepting connections; run scripts\start-db.cmd"
+    Add-Result 'PostgreSQL ready' 'FAIL' 'database is not running; run .\scripts\start-db.cmd, then re-run verify'
   }
 
   foreach ($db in 'factory_dev', 'factory_test') {
+    if (-not $dbReady) {
+      Add-Result "Migration ($db)" 'SKIP' 'database is not running'
+      continue
+    }
     $count = & (Join-Path $PgBin 'psql.exe') -h 127.0.0.1 -p $Port -U postgres -d $db -tAc "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" 2>$null
     $countText = ($count | Out-String).Trim()
     if ($countText -match '^\d+$' -and [int]$countText -ge 1) {
@@ -70,10 +77,12 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host '== Backend ==' -ForegroundColor Cyan
 Invoke-ToolCheck 'backend typecheck' { & pnpm --filter '@factory/backend' typecheck }
-if (-not $SkipTests) {
-  Invoke-ToolCheck 'backend tests' { & pnpm --filter '@factory/backend' test }
-} else {
+if ($SkipTests) {
   Add-Result 'backend tests' 'SKIP' '-SkipTests'
+} elseif (-not $dbReady) {
+  Add-Result 'backend tests' 'SKIP' 'database is not running; tests would fail to connect'
+} else {
+  Invoke-ToolCheck 'backend tests' { & pnpm --filter '@factory/backend' test }
 }
 
 Write-Host '== Frontend ==' -ForegroundColor Cyan

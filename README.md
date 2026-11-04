@@ -73,6 +73,8 @@ Vite 已把 `/api` 代理到后端，开发期不需要额外 CORS 配置。
 预期：`SUMMARY PASS=n FAIL=0`；后端未启动时 HTTP 三项显示 `SKIP`，启动后显示 `PASS`。
 跳过耗时项可用 `.\scripts\verify.cmd -SkipTests -SkipBuild`。
 
+**如果 `PostgreSQL ready` 显示 FAIL**：数据库没有运行。先执行 `.\scripts\start-db.cmd` 再重跑。核查脚本不会自动启动数据库（自动拉起会掩盖真实状态），此时迁移与测试会显示 `SKIP` 而不是连带报错。更多排错见 [docs/operations.md](docs/operations.md)。
+
 | 检查 | 命令 | 说明 |
 | --- | --- | --- |
 | 依赖安装 | `pnpm install --frozen-lockfile` | 使用根锁文件 |
