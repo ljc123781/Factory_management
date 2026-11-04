@@ -1,0 +1,17 @@
+{
+  "name": "factory-system",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Factory order collaboration system (assessment project)",
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @factory/backend dev",
+    "dev:web": "pnpm --filter @factory/frontend dev",
+    "build": "pnpm --filter @factory/backend build && pnpm --filter @factory/frontend build",
+    "typecheck": "pnpm --filter @factory/backend typecheck",
+    "test": "pnpm --filter @factory/backend test"
+  }
+}

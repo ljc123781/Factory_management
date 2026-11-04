@@ -1,0 +1,23 @@
+# dependencies / build
+node_modules/
+.pnpm-store/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# runtime data & secrets
+.env
+.env.*
+!.env.example
+uploads/
+logs/
+*.log
+pg-data/
+backups/
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
