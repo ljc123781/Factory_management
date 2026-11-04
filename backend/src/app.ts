@@ -1,0 +1,58 @@
+import { randomUUID } from 'node:crypto';
+import cookie from '@fastify/cookie';
+import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { config } from './config.js';
+import { prisma } from './common/db.js';
+import { registerErrorHandler } from './common/errors.js';
+
+export interface BuildAppOptions {
+  logger?: boolean;
+}
+
+export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
+  const app = Fastify({
+    logger: options.logger ?? true,
+    genReqId: (request) => {
+      const header = request.headers['x-request-id'];
+      return typeof header === 'string' && header.length > 0 && header.length <= 128 ? header : randomUUID();
+    },
+  });
+
+  app.register(cookie, { secret: config.sessionSecret });
+  app.register(cors, {
+    origin: config.corsOrigins,
+    credentials: true,
+  });
+  app.register(multipart, {
+    limits: { fileSize: config.maxUploadBytes, files: 1 },
+  });
+
+  app.addHook('onSend', async (request, reply) => {
+    reply.header('x-request-id', request.id);
+  });
+
+  registerErrorHandler(app);
+
+  app.get('/api/v1/health', async () => ({
+    status: 'ok',
+    version: '0.1.0',
+    uptimeSeconds: Math.round(process.uptime()),
+  }));
+
+  app.get('/api/v1/ready', async (_request, reply) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return { status: 'ready', database: 'up' };
+    } catch {
+      return reply.code(503).send({ status: 'not_ready', database: 'down' });
+    }
+  });
+
+  app.addHook('onClose', async () => {
+    await prisma.$disconnect();
+  });
+
+  return app;
+}

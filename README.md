@@ -1,0 +1,71 @@
+# 工厂业务协同管理系统
+
+一笔客户订单从采购、到货、生产、质检、包装走到发货的前后端系统。管理员使用 Web 后台，物流、生产、品控、包装使用平板端；所有业务数据保存在服务端 PostgreSQL 中。
+
+> 当前状态：脚手架阶段（T01 工作区、T02 数据库、T03 后端骨架已完成；T04 前端骨架待开始）。功能状态以 `docs/feature-status.md` 为准，本文不预填“已实现”。
+
+## 环境（已实测）
+
+| 项目 | 版本/条件 | 核验方式 |
+| --- | --- | --- |
+| 操作系统 | Windows（本机） | — |
+| Node.js | v24.21.0 | `node -v` |
+| pnpm | 12.4.2（根 `packageManager` 已锁定） | `pnpm -v` |
+| PostgreSQL | 17.6 便携版，`D:\tools\pgsql`，端口 55432 | `pg_isready -p 55432` |
+| 数据库 | `factory_dev`（开发）、`factory_test`（测试，仅测试使用） | `psql -l` |
+
+不使用 Docker；PostgreSQL 以本机便携版运行，监听 `127.0.0.1:55432`，仅本机可访问。
+
+## 目录
+
+```text
+backend/    Fastify + Prisma API（端口 3000）
+frontend/   React + Vite 管理端与平板端（端口 5173）
+docs/       接口合同、数据字典、状态与权限、功能状态、运行手册
+tasks/      plan.md / todo.md
+tests/      测试报告（reports）与证据（evidence）
+scripts/    数据库安装/启停、备份恢复
+```
+
+## 首次启动
+
+在项目根目录打开 PowerShell：
+
+```powershell
+# 1. 安装 PostgreSQL 便携版并创建 dev/test 库（已执行过则跳过）
+.\scripts\install-db.cmd
+
+# 2. 配置环境变量
+Copy-Item .env.example .env
+# 修改 .env 中的 SESSION_SECRET（不要提交 .env）
+
+# 3. 安装依赖（需要网络；本机 pnpm 12.4.2 在受限沙箱下无法安装，需在普通终端执行）
+pnpm install
+
+# 4. 启动数据库（若未运行）
+.\scripts\start-db.cmd
+```
+
+> `.ps1` 脚本若被执行策略拦截，请使用同目录的 `.cmd` 包装器，或运行
+> `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-db.ps1`。
+
+后续启动命令在前端/后端骨架完成后补充（T03/T04）。
+
+## 验证命令
+
+| 检查 | 命令 | 说明 |
+| --- | --- | --- |
+| 依赖安装 | `pnpm install --frozen-lockfile` | 使用根锁文件 |
+| 数据库就绪 | `.\scripts\start-db.cmd` | 输出 `accepting connections` |
+| 后端服务 | `pnpm dev:api` | 待 T03 完成后可用 |
+| 前端页面 | `pnpm dev:web` | 待 T04 完成后可用 |
+
+## 业务时区与金额
+
+- 业务时区统一为 `Asia/Shanghai`（UTC+08:00）。
+- 金额以人民币整数分存储与计算，展示时换算为元。
+
+## 已知限制
+
+- 尚未实现任何业务功能（脚手架阶段）。
+- 本机数据库使用 trust 认证，仅因只监听 127.0.0.1；不得暴露到局域网或公网。

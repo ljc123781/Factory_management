@@ -1,3 +1,11 @@
 packages:
   - backend
   - frontend
+
+# pnpm >=10 blocks lifecycle scripts by default. These four are required:
+# Prisma prepares its query engine and esbuild downloads its native binary.
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  prisma: true
+  esbuild: true

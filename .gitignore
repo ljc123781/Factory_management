@@ -1,3 +1,8 @@
+# local tooling (not part of the deliverable)
+.tools/
+.npm-cache/
+.tmp/
+
 # dependencies / build
 node_modules/
 .pnpm-store/
