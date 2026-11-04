@@ -1,0 +1,26 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: #f5f5f5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tablet pages must stay usable at 390x844 and 1024x768. */
+@media (max-width: 640px) {
+  .ant-table {
+    font-size: 12px;
+  }
+  .ant-card-body {
+    padding: 12px;
+  }
+}
