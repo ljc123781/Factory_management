@@ -1,0 +1,111 @@
+param(
+  [string]$PgBin = 'D:\tools\pgsql\bin',
+  [int]$Port = 55432,
+  [switch]$SkipTests,
+  [switch]$SkipBuild
+)
+
+$ErrorActionPreference = 'Continue'
+$repo = Split-Path -Parent $PSScriptRoot
+Set-Location $repo
+
+$results = New-Object System.Collections.ArrayList
+
+function Add-Result {
+  param([string]$Name, [string]$Status, [string]$Detail)
+  $null = $results.Add([pscustomobject]@{ Check = $Name; Result = $Status; Detail = $Detail })
+}
+
+function Invoke-ToolCheck {
+  param([string]$Name, [scriptblock]$Block)
+  $output = & $Block 2>&1 | Out-String
+  $code = $LASTEXITCODE
+  $tail = (($output.Trim() -split "`r?`n") | Select-Object -Last 2) -join ' | '
+  if ($code -eq 0) {
+    Add-Result $Name 'PASS' ("exit=0 " + $tail)
+  } else {
+    Add-Result $Name 'FAIL' ("exit=$code " + $tail)
+  }
+}
+
+Write-Host '== Environment ==' -ForegroundColor Cyan
+$nodeVersion = (& node -v 2>&1 | Out-String).Trim()
+$pnpmVersion = (& pnpm -v 2>&1 | Out-String).Trim()
+if ($nodeVersion -match '^v\d+\.') { Add-Result 'Node.js' 'PASS' $nodeVersion } else { Add-Result 'Node.js' 'FAIL' $nodeVersion }
+if ($pnpmVersion -match '^\d+\.') { Add-Result 'pnpm' 'PASS' $pnpmVersion } else { Add-Result 'pnpm' 'FAIL' $pnpmVersion }
+
+Write-Host '== Database ==' -ForegroundColor Cyan
+if (-not (Test-Path (Join-Path $PgBin 'pg_isready.exe'))) {
+  Add-Result 'PostgreSQL binary' 'FAIL' "not found under $PgBin"
+} else {
+  & (Join-Path $PgBin 'pg_isready.exe') -h 127.0.0.1 -p $Port 2>$null | Out-Null
+  if ($LASTEXITCODE -eq 0) {
+    Add-Result 'PostgreSQL ready' 'PASS' "127.0.0.1:$Port"
+  } else {
+    Add-Result 'PostgreSQL ready' 'FAIL' "not accepting connections; run scripts\start-db.cmd"
+  }
+
+  foreach ($db in 'factory_dev', 'factory_test') {
+    $count = & (Join-Path $PgBin 'psql.exe') -h 127.0.0.1 -p $Port -U postgres -d $db -tAc "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" 2>$null
+    $countText = ($count | Out-String).Trim()
+    if ($countText -match '^\d+$' -and [int]$countText -ge 1) {
+      Add-Result "Migration ($db)" 'PASS' "${countText} applied migration(s)"
+    } else {
+      Add-Result "Migration ($db)" 'FAIL' "no applied migration; output: $countText"
+    }
+  }
+}
+
+Write-Host '== Secrets ==' -ForegroundColor Cyan
+& git ls-files --error-unmatch .env 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) {
+  if (Test-Path '.env') {
+    Add-Result '.env not tracked' 'PASS' 'present locally, absent from git index'
+  } else {
+    Add-Result '.env not tracked' 'FAIL' '.env is missing; copy .env.example'
+  }
+} else {
+  Add-Result '.env not tracked' 'FAIL' '.env is tracked by git'
+}
+
+Write-Host '== Backend ==' -ForegroundColor Cyan
+Invoke-ToolCheck 'backend typecheck' { & pnpm --filter '@factory/backend' typecheck }
+if (-not $SkipTests) {
+  Invoke-ToolCheck 'backend tests' { & pnpm --filter '@factory/backend' test }
+} else {
+  Add-Result 'backend tests' 'SKIP' '-SkipTests'
+}
+
+Write-Host '== Frontend ==' -ForegroundColor Cyan
+if (-not $SkipBuild) {
+  Invoke-ToolCheck 'frontend build' { & pnpm --filter '@factory/frontend' build }
+} else {
+  Add-Result 'frontend build' 'SKIP' '-SkipBuild'
+}
+
+Write-Host '== HTTP (optional, backend must be running) ==' -ForegroundColor Cyan
+foreach ($path in '/api/v1/health', '/api/v1/ready') {
+  try {
+    $response = Invoke-WebRequest ("http://127.0.0.1:3000" + $path) -UseBasicParsing -TimeoutSec 5
+    Add-Result ("GET " + $path) 'PASS' ("HTTP " + $response.StatusCode + " " + $response.Content)
+  } catch {
+    Add-Result ("GET " + $path) 'SKIP' 'backend not running (start with: pnpm dev:api)'
+  }
+}
+try {
+  $response = Invoke-WebRequest 'http://127.0.0.1:5173/api/v1/health' -UseBasicParsing -TimeoutSec 5
+  Add-Result 'Vite proxy /api' 'PASS' ("HTTP " + $response.StatusCode)
+} catch {
+  Add-Result 'Vite proxy /api' 'SKIP' 'frontend dev server not running (start with: pnpm dev:web)'
+}
+
+Write-Host ''
+$results | Format-Table -AutoSize
+
+$failed = @($results | Where-Object { $_.Result -eq 'FAIL' }).Count
+$passed = @($results | Where-Object { $_.Result -eq 'PASS' }).Count
+$skipped = @($results | Where-Object { $_.Result -eq 'SKIP' }).Count
+Write-Host ("SUMMARY PASS=$passed FAIL=$failed SKIP=$skipped") -ForegroundColor $(if ($failed -gt 0) { 'Red' } else { 'Green' })
+
+if ($failed -gt 0) { exit 1 }
+exit 0

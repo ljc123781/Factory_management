@@ -62,14 +62,27 @@ pnpm dev:web
 浏览器打开 `http://127.0.0.1:5173`，管理端在 `/admin`，现场端在 `/tablet`。
 Vite 已把 `/api` 代理到后端，开发期不需要额外 CORS 配置。
 
-## 验证命令
+## 验证
+
+一条命令跑完当前所有可自动检查项（环境、数据库、迁移、密钥、类型、测试、构建；服务运行时再查 health/ready/代理）：
+
+```powershell
+.\scripts\verify.cmd
+```
+
+预期：`SUMMARY PASS=n FAIL=0`；后端未启动时 HTTP 三项显示 `SKIP`，启动后显示 `PASS`。
+跳过耗时项可用 `.\scripts\verify.cmd -SkipTests -SkipBuild`。
 
 | 检查 | 命令 | 说明 |
 | --- | --- | --- |
 | 依赖安装 | `pnpm install --frozen-lockfile` | 使用根锁文件 |
 | 数据库就绪 | `.\scripts\start-db.cmd` | 输出 `accepting connections` |
-| 后端服务 | `pnpm dev:api` | 待 T03 完成后可用 |
-| 前端页面 | `pnpm dev:web` | 待 T04 完成后可用 |
+| 后端服务 | `pnpm dev:api` | http://127.0.0.1:3000 |
+| 前端页面 | `pnpm dev:web` | http://127.0.0.1:5173 |
+| 后端测试 | `pnpm --filter @factory/backend test` | 只连 `factory_test` |
+| 前端构建 | `pnpm --filter @factory/frontend build` | 生成 `frontend/dist` |
+
+> 沙箱/受限终端会拦截 Prisma、Vite、Vitest 的子进程（EPERM）。请用普通 PowerShell 终端执行上述命令。
 
 ## 业务时区与金额
 
