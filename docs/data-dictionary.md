@@ -1,0 +1,130 @@
+# 数据字典（身份与主数据）
+
+版本：v0.1（2026-11-05，T10）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据。订单、采购、生产、库存等表在后续任务追加。
+
+## 约定
+
+- 主键统一为 UUID 字符串；不把展示编码当外键。
+- 创建/更新时间由数据库与 Prisma 维护；接口输出 ISO 8601 UTC。
+- 主数据停用采用“软停用”：`active=false` + `deletedAt` 时间；**没有物理删除接口**。
+- 金额一律整数分（`...Cents`），本阶段主数据不含金额。
+- 审计日志只追加；快照写入前经过 `redact()`，密码、令牌、Cookie 等不会落库。
+
+## 身份
+
+### Department（部门）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `code` | text | 唯一，如 `PROD-A` |
+| `name` | text | 唯一，显示名 |
+| `category` | enum | `PRODUCTION` / `LOGISTICS` / `QC` / `PACKAGING` |
+| `active` | boolean | 默认 true |
+| `deletedAt` | timestamp? | 软停用时间 |
+| `createdAt` / `updatedAt` | timestamp | 审计时间 |
+
+索引：`(category, active)`、`(active, deletedAt)`。员工与账号通过 `departmentId` 引用；有引用时禁止停用。
+
+### Employee（员工）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键 |
+| `employeeNo` | text | 唯一工号 |
+| `name` | text | 姓名；允许重名，用 `employeeNo` 区分 |
+| `phone` | text? | 联系方式 |
+| `departmentId` | text | 外键 → Department，`onDelete: Restrict` |
+| `active` / `deletedAt` | boolean / timestamp? | 软停用 |
+| `createdAt` / `updatedAt` | timestamp | 审计时间 |
+
+索引：`(departmentId, active)`、`(active, deletedAt)`、`(name)`。员工是业务人员主数据，**不是登录账号**。
+
+### AdminUser（登录账号）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键 |
+| `email` | text | 唯一，登录名；存储前转小写 |
+| `passwordHash` | text | scrypt 哈希，格式见 `backend/src/auth/password.ts`；绝不返回 |
+| `name` | text | 显示名 |
+| `role` | enum | `ADMIN` / `LOGISTICS` / `PRODUCTION` / `QC` / `PACKAGING` |
+| `departmentId` | text? | 管理员为空；现场角色必须指向匹配类别的有效部门 |
+| `active` | boolean | 停用后下一次请求即失效 |
+| `createdAt` / `updatedAt` | timestamp | 审计时间 |
+
+索引：`(role, active)`、`(departmentId)`。角色每次请求从数据库读取，不信任 Cookie/JWT 中的角色。
+
+### Session（会话）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键 |
+| `tokenHash` | text | 唯一，SHA-256(token)；原始 token 只在 HttpOnly Cookie 中 |
+| `userId` | text | 外键 → AdminUser，`onDelete: Cascade` |
+| `expiresAt` | timestamp | 过期时间，默认 12 小时 |
+| `revokedAt` | timestamp? | 退出/撤销时间 |
+| `lastSeenAt` | timestamp | 每 5 分钟异步刷新 |
+| `ip` / `userAgent` | text? | 审计辅助信息 |
+| `createdAt` | timestamp | 创建时间 |
+
+索引：`(userId, expiresAt)`、`(expiresAt)`。过期/撤销/账号停用/部门失配都会使会话解析失败。
+
+## 主数据
+
+### Customer（客户）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键 |
+| `code` | text | 唯一客户编码 |
+| `name` | text | 唯一客户名称；改名不影响历史订单快照 |
+| `contactName` | text? | 联系人 |
+| `phone` | text? | 联系方式 |
+| `active` / `deletedAt` | boolean / timestamp? | 软停用 |
+| `createdAt` / `updatedAt` | timestamp | 审计时间 |
+
+索引：`(active, deletedAt)`、`(name)`。
+
+### Supplier（供应商）
+
+字段、唯一约束与索引同 Customer（`code`、`name` 唯一）。M 阶段采购时手选有效供应商，不做默认供应商或多供应商集合。
+
+### Part（配件）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键 |
+| `code` | text | 唯一配件编码 |
+| `name` | text | 配件名称 |
+| `spec` | text | 规格 |
+| `unit` | text? | 计量单位 |
+| `active` / `deletedAt` | boolean / timestamp? | 软停用 |
+| `createdAt` / `updatedAt` | timestamp | 审计时间 |
+
+唯一约束：`(name, spec)` —— 同名不同规格是两种配件。索引：`(active, deletedAt)`、`(name)`。
+
+### AuditLog（审计）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `actorId` | text? | 操作者账号 ID |
+| `action` | text | 如 `customer.create`、`supplier.deactivate` |
+| `resourceType` / `resourceId` | text | 资源类型与 ID |
+| `requestId` | text? | 与响应头 `x-request-id` 对应 |
+| `result` | text | `SUCCESS` / `FAILURE` |
+| `before` / `after` | json? | 脱敏前后快照 |
+| `metadata` / `ip` | json? / text? | 附加上下文 |
+| `createdAt` | timestamp | 事件时间 |
+
+主数据创建、修改、停用均与业务写入在同一事务中写审计；审计失败会回滚业务。
+
+## 迁移
+
+| 迁移 | 内容 |
+| --- | --- |
+| `20261104141209_init` | `AppMeta` 基础设施表 |
+| `20261105042117_t05_common` | 幂等记录、审计日志 |
+| `20261105043735_t06_identity` | 部门、员工、账号、会话 |
+| `20261105152000_t10_master_data` | 客户、供应商、配件；部门/员工软停用字段与唯一约束 |

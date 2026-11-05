@@ -35,9 +35,10 @@ enum DepartmentCategory {
 model Department {
   id        String             @id @default(uuid())
   code      String             @unique
-  name      String
+  name      String             @unique
   category  DepartmentCategory
   active    Boolean            @default(true)
+  deletedAt DateTime?
   createdAt DateTime           @default(now())
   updatedAt DateTime           @updatedAt
 
@@ -45,6 +46,7 @@ model Department {
   users     AdminUser[]
 
   @@index([category, active])
+  @@index([active, deletedAt])
 }
 
 /// Person master data used when dispatching or recording on-site work. This is
@@ -56,13 +58,68 @@ model Employee {
   name         String
   phone        String?
   departmentId String
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  active       Boolean   @default(true)
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
 
   @@index([departmentId, active])
+  @@index([active, deletedAt])
+  @@index([name])
+}
+
+/// Customer master data. Orders store their own name/contact snapshot, so a
+/// later rename here never rewrites historical documents.
+model Customer {
+  id          String    @id @default(uuid())
+  code        String    @unique
+  name        String    @unique
+  contactName String?
+  phone       String?
+  active      Boolean   @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([active, deletedAt])
+  @@index([name])
+}
+
+/// Supplier master data used when a purchase order is created. A supplier that
+/// is referenced by a purchase cannot be deleted; deactivation only removes it
+/// from future selection.
+model Supplier {
+  id          String    @id @default(uuid())
+  code        String    @unique
+  name        String    @unique
+  contactName String?
+  phone       String?
+  active      Boolean   @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([active, deletedAt])
+  @@index([name])
+}
+
+/// A purchasable accessory. The business identity is name + specification, so
+/// the same name in two specifications is two distinct parts.
+model Part {
+  id        String    @id @default(uuid())
+  code      String    @unique
+  name      String
+  spec      String
+  unit      String?
+  active    Boolean   @default(true)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([name, spec])
+  @@index([active, deletedAt])
   @@index([name])
 }
 

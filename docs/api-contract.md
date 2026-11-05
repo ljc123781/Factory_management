@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v0.1（2026-11-05，T07 认证）
+版本：v0.2（2026-11-05，T10 主数据）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -76,6 +76,76 @@
 - 响应字段按显式 allowlist 投影，现场角色不会收到采购价、销售价、利润；生产任务的工艺价仅在任务开关开启时返回。
 - 每个响应仍带 `x-request-id`，403/401 也使用统一错误体。
 
+## 主数据（R02）
+
+管理员专用：所有主数据接口要求有效会话且角色为 `ADMIN`；未登录 `401`，其他角色 `403`。
+客户、供应商、配件、部门、员工共用同一套列表/分页/停用语义。
+
+### 通用列表参数
+
+| 参数 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `page` | 整数 ≥1 | 1 | 页码 |
+| `pageSize` | 整数 1–100 | 20 | 每页条数；超过 100 返回 400 |
+| `search` | string ≤100 | — | 编码/名称/联系人/电话/规格的大小写不敏感包含搜索 |
+| `includeInactive` | `true`/`false` | `false` | 为 `false` 时只返回 `active=true` 且未软删除的数据 |
+| `departmentId` | UUID | — | 仅员工列表，按部门过滤 |
+
+列表成功 `200`：
+
+```json
+{
+  "data": [{ "id": "uuid", "code": "C-001", "name": "华东机械", "active": true, "deletedAt": null }],
+  "pagination": { "page": 1, "pageSize": 20, "total": 1, "totalPages": 1 }
+}
+```
+
+排序固定为 `createdAt desc, id desc`，保证同一页内顺序稳定。空结果返回 `"data": []`，不返回样例数据。
+
+### 资源与字段
+
+| 资源 | 路径 | 可写字段 | 唯一规则 |
+| --- | --- | --- | --- |
+| 客户 | `/customers` | `code`、`name`、`contactName`、`phone` | `code`、`name` |
+| 供应商 | `/suppliers` | 同上 | `code`、`name` |
+| 配件 | `/parts` | `code`、`name`、`spec`、`unit` | `code`；`name + spec` |
+| 部门 | `/departments` | `code`、`name`、`category` | `code`、`name`；`category` 创建后不可改 |
+| 员工 | `/employees` | `employeeNo`、`name`、`phone`、`departmentId` | `employeeNo` |
+
+- `code` / `employeeNo`：1–40 字符，字母或数字开头，可含 `.` `_` `-`；创建后不可修改。
+- `name`：trim 后 1–100 字符；`spec`：1–100；`phone`：≤40；`contactName`：≤60。
+- 员工必须属于存在且有效的部门；部门停用后不能再新增或调入该部门员工。
+- 部门 `category` 只能是 `PRODUCTION`、`LOGISTICS`、`QC`、`PACKAGING`。
+
+### 单条读取 / 新增 / 修改 / 停用
+
+| 方法 | 路径 | 成功 | 说明 |
+| --- | --- | --- | --- |
+| `GET` | `/{resource}/:id` | 200 `{ "data": ... }` | 停用数据仍可按 ID 读取，用于历史展示 |
+| `POST` | `/{resource}` | 201 `{ "data": ... }` | 创建并写审计 |
+| `PATCH` | `/{resource}/:id` | 200 `{ "data": ... }` | 只改允许字段；空 body 400；已停用 409 |
+| `DELETE` | `/{resource}/:id` | 200 `{ "data": ... }` | **软停用**：`active=false`、`deletedAt=now`，不物理删除；重复调用幂等 |
+
+- 客户改名不会改写历史订单：订单保存客户名称快照（T12 起）。
+- 部门仍有员工或账号时，`DELETE` 返回 `409 DEPARTMENT_IN_USE`，`details` 给出 `employees`/`users` 数量。
+- 被采购、订单、生产等业务引用的主数据不允许物理删除；业务表一律通过外键 `Restrict` 与快照保留历史。
+
+### 主数据错误码
+
+| 状态 | code | 场景 |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | 字段为空/超长/编码格式错误、分页越界、员工部门不存在 |
+| 400 | `INVALID_DEPARTMENT` | 指定部门不存在或已停用 |
+| 403 | `FORBIDDEN` | 非管理员 |
+| 404 | `NOT_FOUND` | ID 不存在 |
+| 409 | `DUPLICATE_CUSTOMER_CODE` / `DUPLICATE_CUSTOMER_NAME` | 客户编码/名称冲突 |
+| 409 | `DUPLICATE_SUPPLIER_CODE` / `DUPLICATE_SUPPLIER_NAME` | 供应商冲突 |
+| 409 | `DUPLICATE_PART_CODE` / `DUPLICATE_PART_NAME_SPEC` | 配件编码/名称+规格冲突 |
+| 409 | `DUPLICATE_DEPARTMENT_CODE` / `DUPLICATE_DEPARTMENT_NAME` | 部门冲突 |
+| 409 | `DUPLICATE_EMPLOYEE_NO` | 工号冲突 |
+| 409 | `MASTER_DATA_INACTIVE` | 对已停用数据执行修改 |
+| 409 | `DEPARTMENT_IN_USE` | 部门仍有员工或账号 |
+
 ## 错误码索引（当前）
 
 | code | 含义 |
@@ -86,5 +156,8 @@
 | `UNAUTHENTICATED` | 未登录或会话失效 |
 | `FORBIDDEN` | 已登录但无权限（T08 起使用） |
 | `NOT_FOUND` / `ROUTE_NOT_FOUND` | 资源或接口不存在 |
-| `CONFLICT` 类 | 业务状态冲突（后续接口定义具体 code） |
+| `CONFLICT` 类 | 业务状态冲突（主数据冲突见上表；后续接口定义具体 code） |
+| `DUPLICATE_*` | 主数据唯一约束冲突 |
+| `MASTER_DATA_INACTIVE` | 对已停用主数据执行修改 |
+| `INVALID_DEPARTMENT` / `DEPARTMENT_IN_USE` | 员工部门无效 / 部门仍被引用 |
 | `INTERNAL_ERROR` | 未预期服务端错误 |

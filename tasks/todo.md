@@ -17,7 +17,7 @@
 | T07 | 登录/登出/me，Cookie + scrypt | R01 | 已完成 |
 | T08 | 认证/角色/对象/字段权限 + 401/403 测试 | R01/R08 | 已完成 |
 | T09 | 登录页与角色入口，切换身份清缓存 | R01 | 已完成 |
-| T10 | 主数据 API（客户/供应商/配件/部门/员工） | R02 | 未开始 |
+| T10 | 主数据 API（客户/供应商/配件/部门/员工） | R02 | 已完成 |
 | T11 | 主数据页面 + A03 | R02 | 未开始 |
 | T12 | 订单/明细模型、单号、快照、整数分 | R03 | 未开始 |
 | T13 | 建单/列表/详情/operation-summary | R03/R16 | 未开始 |
@@ -45,7 +45,28 @@
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
 
-## 最近完成 T09：登录页与角色入口
+## 最近完成 T10：主数据 API
+
+- [x] `Customer` / `Supplier` / `Part` 模型，部门与员工增加 `deletedAt` 软停用字段
+- [x] 唯一约束：客户/供应商 `code`、`name`；配件 `code`、`(name, spec)`；部门 `code`、`name`；员工 `employeeNo`
+- [x] `/api/v1/customers|suppliers|parts|departments|employees` 的 GET 列表、GET 单条、POST、PATCH、DELETE
+- [x] 列表分页 `page`/`pageSize`（上限 100）、`search`、`includeInactive`、员工 `departmentId`，固定 `createdAt desc, id desc`
+- [x] DELETE 一律软停用，重复调用幂等；被引用的部门停用返回 409；不提供物理删除
+- [x] 创建/修改/停用写审计（同一事务，含 before/after 快照）
+- [x] 重复编码/名称映射为明确的 409 业务码；输入校验与 UUID 校验
+- [x] 主数据接口仅管理员可访问，匿名 401、其他角色 403
+- [x] 18 项真实 HTTP 集成测试；全量 10 文件 100 项通过
+- [x] `docs/api-contract.md` v0.2、`docs/data-dictionary.md` v0.1
+- [x] 记录 `tests/reports/T10-master-data.md`
+
+验收标准：
+- [x] 管理员能创建、查询、修改、停用五类主数据；停用后默认列表不显示，历史仍可按 ID 读取。
+- [x] 重复编码/名称返回 409，错误体含稳定业务码，不泄露 SQL。
+- [x] 部门仍有员工或账号时不能停用，错误说明引用数量。
+- [x] 非管理员无法读写主数据。
+- [ ] A03 端到端“停用不毁历史”待 T12 订单快照完成后验证（T11 页面 + 订单）。
+
+## 已完成 T09：登录页与角色入口
 
 - [x] `/login` 品牌页 + 邮箱/密码校验 + 错误提示 + 登录 loading
 - [x] 五个演示账号一键填充（不自动提交），密码 `Factory123!`
