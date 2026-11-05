@@ -2,7 +2,7 @@
 
 一笔客户订单从采购、到货、生产、质检、包装走到发货的前后端系统。管理员使用 Web 后台，物流、生产、品控、包装使用平板端；所有业务数据保存在服务端 PostgreSQL 中。
 
-> 当前状态：脚手架阶段（T01–T04 已完成：工作区、数据库、后端骨架、前端骨架）。认证与业务功能从 T05/T06 开始。功能状态以 `docs/feature-status.md` 为准，本文不预填“已实现”。
+> 当前状态：T01–T06 已完成（工作区、数据库、后端骨架、前端骨架、公共机制、身份模型）。登录/登出与权限守卫从 T07 开始；功能状态以 `docs/feature-status.md` 为准，本文不预填“已实现”。
 
 ## 环境（已实测）
 
@@ -44,7 +44,12 @@ pnpm install
 
 # 4. 启动数据库（若未运行）
 .\scripts\start-db.cmd
+
+# 5. 写入合成身份数据（可重复执行；首次写入默认密码）
+pnpm --filter @factory/backend db:seed
 ```
+
+> 种子脚本只会创建合成数据。`--reset-passwords` 可重置已有账号密码；`SEED_PASSWORD` 可覆盖默认密码。
 
 > `.ps1` 脚本若被执行策略拦截，请使用同目录的 `.cmd` 包装器，或运行
 > `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-db.ps1`。
@@ -61,6 +66,21 @@ pnpm dev:web
 
 浏览器打开 `http://127.0.0.1:5173`，管理端在 `/admin`，现场端在 `/tablet`。
 Vite 已把 `/api` 代理到后端，开发期不需要额外 CORS 配置。
+
+## 演示账号（合成数据）
+
+`db:seed` 会创建以下账号，默认密码均为 `Factory123!`（仅用于本机演示）：
+
+| 角色 | 邮箱 | 部门 |
+| --- | --- | --- |
+| 管理员 | `admin@factory.local` | — |
+| 物流 | `logistics@factory.local` | 物流部 |
+| 生产 A | `pro-a@factory.local` | 生产一部 |
+| 生产 B | `pro-b@factory.local` | 生产二部 |
+| 品控 | `qc@factory.local` | 品控部 |
+| 包装 | `pack@factory.local` | 包装部 |
+
+登录接口与页面在 T07/T09 实现；当前只能通过数据库与服务层使用这些身份。
 
 ## 验证
 
@@ -93,5 +113,5 @@ Vite 已把 `/api` 代理到后端，开发期不需要额外 CORS 配置。
 
 ## 已知限制
 
-- 尚未实现任何业务功能（脚手架阶段）。
+- 业务功能尚未实现（当前完成到身份数据模型，认证接口从 T07 开始）。
 - 本机数据库使用 trust 认证，仅因只监听 127.0.0.1；不得暴露到局域网或公网。

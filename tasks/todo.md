@@ -13,7 +13,7 @@
 | T03 | 后端骨架、配置校验、统一错误、health/ready | R25/R26 | 已完成 |
 | T04 | 前端骨架、api 客户端、五状态、布局 | R27 | 已完成 |
 | T05 | 幂等执行器、审计写入器、金额工具、测试夹具 | R25 | 已完成 |
-| T06 | 身份数据模型（用户/会话/部门/员工） | R01 | 未开始 |
+| T06 | 身份数据模型（用户/会话/部门/员工） | R01 | 已完成 |
 | T07 | 登录/登出/me，Cookie + scrypt | R01 | 未开始 |
 | T08 | 认证/角色/对象/字段权限 + 401/403 测试 | R01/R08 | 未开始 |
 | T09 | 登录页与角色入口，切换身份清缓存 | R01 | 未开始 |
@@ -45,19 +45,19 @@
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
 
-## 最近完成 T05：公共机制与测试基建
+## 最近完成 T06：身份数据模型
 
-- [x] `IdempotencyRecord`、`AuditLog` 模型与迁移 `20261105042117_t05_common`（dev/test 均已应用）
-- [x] `canonicalize`/`hashPayload`、`yuanToCents`/`formatCents`/`grossMarginBp`
-- [x] 先抢占的幂等执行器（重放 / 异体 409 / 进行中 409 / 失败释放键 / 过期复用）
-- [x] 审计写入器（事务内可用、敏感字段脱敏）
-- [x] 真实 HTTP 测试夹具（随机端口、TRUNCATE 清理、`_test` 库名守卫）
-- [x] `pnpm -C backend test`：4 文件 28 项全部通过；typecheck 通过
-- [x] 反向验证：`DATABASE_URL_TEST` 指向 `factory_dev` 时拒绝运行（退出码 1）
-- [x] 记录 `tests/reports/T05-common.md`
+- [x] `Role`（ADMIN/LOGISTICS/PRODUCTION/QC/PACKAGING）与 `DepartmentCategory` 枚举
+- [x] `Department`（code 唯一、category、active）、`Employee`（employeeNo 唯一、部门、active）
+- [x] `AdminUser`（email 唯一、scrypt 哈希、role、active、可选部门）与 `Session`（tokenHash 唯一、过期/撤销）
+- [x] 迁移 `20261105043735_t06_identity`（dev/test 均已应用）；外键 RESTRICT、会话 CASCADE、查询索引
+- [x] scrypt 密码哈希/校验模块（参数自带、常量时间比较）
+- [x] 合成种子：5 部门、6 员工、6 账号（ADM/LOG/PRO-A/PRO-B/QC/PACK），可重复执行
+- [x] `pnpm --filter @factory/backend test`：6 文件 41 项全部通过；typecheck 通过
+- [x] 记录 `tests/reports/T06-identity.md`
 
 验收标准：
-- [x] 同键并发只执行一次，所有调用拿到一致响应。
-- [x] 同键异体返回 409 且不执行业务。
-- [x] 审计快照不含密码/token 等敏感值。
-- [x] 金额转换与格式化有单元测试覆盖。
+- [x] 邮箱、员工编号、会话 tokenHash 均不可重复。
+- [x] 有员工的部门不能物理删除（外键拒绝）。
+- [x] 密码只存 scrypt 哈希，错误密码校验返回 false。
+- [x] 种子重复执行不产生重复数据，默认不覆盖已有密码。

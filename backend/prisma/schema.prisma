@@ -14,6 +14,99 @@ model AppMeta {
   updatedAt DateTime @updatedAt
 }
 
+enum Role {
+  ADMIN
+  LOGISTICS
+  PRODUCTION
+  QC
+  PACKAGING
+}
+
+enum DepartmentCategory {
+  PRODUCTION
+  LOGISTICS
+  QC
+  PACKAGING
+}
+
+/// A department is the unit used for object-level authorization (a production
+/// user may only act on tasks of their own department). Categories mirror the
+/// four site roles; ADMIN has no department.
+model Department {
+  id        String             @id @default(uuid())
+  code      String             @unique
+  name      String
+  category  DepartmentCategory
+  active    Boolean            @default(true)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  employees Employee[]
+  users     AdminUser[]
+
+  @@index([category, active])
+}
+
+/// Person master data used when dispatching or recording on-site work. This is
+/// not a login account; accounts live in AdminUser and may optionally point at
+/// an employee record.
+model Employee {
+  id           String   @id @default(uuid())
+  employeeNo   String   @unique
+  name         String
+  phone        String?
+  departmentId String
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@index([departmentId, active])
+  @@index([name])
+}
+
+/// Login account for every role (administrator and the four on-site roles).
+/// Passwords are stored only as a scrypt hash; the role is read from this table
+/// on every authenticated request rather than trusted from the client.
+model AdminUser {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role
+  active       Boolean  @default(true)
+  departmentId String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  sessions   Session[]
+
+  @@index([role, active])
+  @@index([departmentId])
+}
+
+/// Server-side session. Only the SHA-256 hash of the cookie token is stored, so
+/// a database leak does not expose usable session tokens. Revocation is a
+/// timestamp rather than a delete so the audit trail can still reference it.
+model Session {
+  id         String    @id @default(uuid())
+  tokenHash  String    @unique
+  userId     String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  ip         String?
+  userAgent  String?
+
+  user AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
 /// One row per (scope, key). The unique constraint is what makes a retried
 /// request execute exactly once: INSERT ... ON CONFLICT DO NOTHING claims the
 /// key, and the stored response is replayed on later attempts.
