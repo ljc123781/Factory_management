@@ -5,14 +5,14 @@
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
 | --- | --- | --- | --- | --- |
-| R01 身份 | M | 部分实现（账号/会话/部门/员工模型、登录/登出/me、Cookie 会话；授权守卫待 T08） | `backend/prisma/schema.prisma`、`backend/src/auth/`、`backend/src/routes/auth.ts` | 真实认证已可用；跨部门/字段裁剪与 403 测试 T08，登录页 T09 |
+| R01 身份 | M | 部分实现（账号/会话/部门/员工模型、登录/登出/me、Cookie 会话、角色/部门守卫与字段投影） | `backend/prisma/schema.prisma`、`backend/src/auth/`、`backend/src/routes/auth.ts` | 真实认证与 401/403 已可用；登录页与角色入口 T09 |
 | R02 基础数据 | M | 未实现 | — | T10–T11 |
 | R03 订单 | M | 未实现 | — | T12–T14 |
 | R04 采购 | M | 未实现 | — | T15 |
 | R05 到货 | M | 未实现 | — | T16–T17 |
 | R06 电镀 | M | 未实现（页面须标不适用） | — | T22/T23 标注 |
 | R07 生产 | M | 未实现 | — | T18 |
-| R08 单价开关 | M | 未实现 | — | T08/T18 |
+| R08 单价开关 | M | 部分实现（字段 allowlist 与成本泄露断言；任务级单价开关待 T18） | `backend/src/auth/projection.ts`、`backend/tests/integration/guards.test.ts` | 现场响应无采购价/销售价/利润；逐任务工艺价 T18 |
 | R09 质检 | M | 未实现 | — | T19 |
 | R10 包装 | M | 未实现 | — | T20 |
 | R11 发货 | M | 未实现 | — | T21 |

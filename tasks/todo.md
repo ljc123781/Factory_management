@@ -15,7 +15,7 @@
 | T05 | 幂等执行器、审计写入器、金额工具、测试夹具 | R25 | 已完成 |
 | T06 | 身份数据模型（用户/会话/部门/员工） | R01 | 已完成 |
 | T07 | 登录/登出/me，Cookie + scrypt | R01 | 已完成 |
-| T08 | 认证/角色/对象/字段权限 + 401/403 测试 | R01/R08 | 未开始 |
+| T08 | 认证/角色/对象/字段权限 + 401/403 测试 | R01/R08 | 已完成 |
 | T09 | 登录页与角色入口，切换身份清缓存 | R01 | 未开始 |
 | T10 | 主数据 API（客户/供应商/配件/部门/员工） | R02 | 未开始 |
 | T11 | 主数据页面 + A03 | R02 | 未开始 |
@@ -45,22 +45,19 @@
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
 
-## 最近完成 T07：登录 / 登出 / 当前身份
+## 最近完成 T08：授权守卫与字段可见性
 
-- [x] `POST /api/v1/auth/login`：Zod 校验、scrypt 校验、未知邮箱与错误密码统一 401 文案、未知账号也执行一次哈希以减小时间差
-- [x] 登录成功创建 32 字节随机会话 token，库中只存 SHA-256；`HttpOnly; SameSite=Lax; Path=/` Cookie，生产环境加 `Secure`
-- [x] `GET /api/v1/auth/me`：每次请求查 Session + 用户 `active`/`role`；改角色、停用账号、过期、撤销立即生效
-- [x] `POST /api/v1/auth/logout`：撤销会话、清 Cookie、无会话也返回 204（幂等）
-- [x] 角色与部门类别一致性校验：不匹配或部门停用时拒绝登录（403 `ACCOUNT_MISCONFIGURED`）
-- [x] 登录/登出写审计，不记录密码或 token
-- [x] 真实 HTTP 集成测试 14 项（Cookie 标志、哈希落库、统一失败、过期/撤销、审计）
-- [x] `pnpm --filter @factory/backend test`：7 文件 55 项全部通过；typecheck 通过
-- [x] 记录 `tests/reports/T07-auth.md`
+- [x] `backend/src/auth/guards.ts`：`authenticate`、`requireRole(...roles)`、`requireDepartmentScope(param)`、行级 `assertDepartmentAccess`、`canAccessDepartment`
+- [x] 守卫自行解析会话：漏写 `authenticate` 也不会把有效 Cookie 当匿名；无效会话 401，角色/部门不符 403
+- [x] 身份只来自 `factory_session`：忽略 `x-role`、`x-user-id` 和请求体 `actorId`
+- [x] `backend/src/auth/projection.ts`：显式 allowlist 投影、列表投影、嵌套成本字段断言、条件放行（`projectForRole`）
+- [x] 管理员可跨部门并看成本；现场角色只能访问本部门，响应无采购价/销售价/利润；生产仅获准工艺价
+- [x] 真实 HTTP 测试 17 项 + 投影单元测试 10 项；全量 `pnpm --filter @factory/backend test`：9 文件 82 项通过
+- [x] `docs/permissions.md` 权限矩阵与实现映射；`docs/api-contract.md` 增加授权约定
+- [x] 记录 `tests/reports/T08-authorization.md`
 
 验收标准：
-- [x] 正确账号登录后 `Set-Cookie` 带 HttpOnly、SameSite=Lax、Path=/，响应体无密码哈希。
-- [x] 数据库中的会话 token 是哈希，不是 Cookie 明文。
-- [x] 错误密码、未知邮箱、停用账号返回相同的 401 错误体。
-- [x] 退出后原 Cookie 再访问 `/me` 返回 401。
-- [x] 角色/部门不匹配的账号不能获得会话。
-- [x] 无凭证访问 `/me` 返回结构化 401，无堆栈。
+- [x] 无凭证访问受保护路由返回 401，伪造 `x-role`/`actorId` 不获得权限。
+- [x] 跨部门读取返回 403，管理员可跨部门。
+- [x] 品控/物流/包装响应无采购价、销售价、利润；生产无采购/销售价。
+- [x] allowlist 之外的内部字段不出现在响应中。

@@ -1,6 +1,6 @@
 # 文档索引
 
-版本：v1.1（2026-11-05，T07 认证）
+版本：v1.2（2026-11-05，T08 授权）
 
 | 文档 | 内容 | 状态 |
 | --- | --- | --- |
@@ -8,7 +8,7 @@
 | [api-contract.md](api-contract.md) | 接口合同（方法、权限、Schema、错误、幂等） | 持续更新（T07 起：认证） |
 | `data-dictionary.md` | 数据模型、约束、索引、敏感性 | T06 起创建 |
 | `state-and-quantity.md` | 状态迁移、三条数量公式、拒绝条件 | T12 起创建 |
-| `permissions.md` | 五角色资源/字段/文件权限矩阵 | T08 起创建 |
+| [permissions.md](permissions.md) | 五角色资源/字段/文件权限矩阵 | v0.1（T08） |
 | `operations.md` | 启停、日志、迁移、备份恢复、回退 | T33 前完成 |
 | `ai-log.md` | 真实 AI 协作案例（问题、判断、失败、复测） | 持续追加 |
 | `traceability.csv` | 需求 → 接口 → 表 → 实现 → 测试 | T35 定稿 |

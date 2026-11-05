@@ -68,6 +68,14 @@
 
 失败 `401 UNAUTHENTICATED`（无 Cookie、过期、已撤销、账号停用、部门失配）；响应会清掉无效 Cookie。
 
+## 授权约定
+
+- 角色与部门检查全部在后端：`requireRole`、`requireDepartmentScope`、行级 `assertDepartmentAccess`，见 [permissions.md](permissions.md)。
+- 已登录但角色/部门不符：`403 FORBIDDEN`；跨部门资源默认 403（不泄露是否存在）。
+- 请求体或请求头里的 `actorId`、`role`、`x-role` 不参与鉴权；身份只来自 `factory_session`。
+- 响应字段按显式 allowlist 投影，现场角色不会收到采购价、销售价、利润；生产任务的工艺价仅在任务开关开启时返回。
+- 每个响应仍带 `x-request-id`，403/401 也使用统一错误体。
+
 ## 错误码索引（当前）
 
 | code | 含义 |

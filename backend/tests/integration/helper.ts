@@ -58,10 +58,15 @@ export interface TestServer {
 /**
  * Start the real Fastify app on an ephemeral port so tests exercise the same
  * HTTP stack (headers, cookies, serialization) as production.
+ *
+ * `configure` may add fixture routes before the server starts. It exists so
+ * guard tests can mount protected endpoints while still using the production
+ * cookie plugin, error handler and session resolution.
  */
-export async function startTestServer(): Promise<TestServer> {
+export async function startTestServer(configure?: (app: FastifyInstance) => void): Promise<TestServer> {
   await assertDatabaseReachable();
   const app = buildApp({ logger: false });
+  configure?.(app);
   await app.listen({ port: 0, host: '127.0.0.1' });
   const address = app.server.address();
   if (!address || typeof address === 'string') {
