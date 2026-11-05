@@ -29,7 +29,7 @@
 | R22 异常 | M | 未实现 | — | T31 |
 | R23 审计 | M | 未实现 | — | T32 |
 | R24 重试与弱网 | M | 未实现 | — | T17 |
-| R25 可靠性 | M | 部分实现（配置校验、统一错误、初始迁移） | `backend/src/config.ts`、`backend/src/common/errors.ts` | 事务/幂等/并发未实现（T05、T24–T25） |
+| R25 可靠性 | M | 部分实现（配置校验、统一错误、幂等执行器、审计、金额工具、真实 HTTP 测试基建） | `backend/src/common/idempotency.ts`、`audit.ts`、`money.ts`、`tests/integration/helper.ts` | 业务事务接入与并发套件待 T24–T25 |
 | R26 环境交付 | M | 部分实现（干净安装、真实 DB、迁移已通） | `scripts/install-db.ps1`、`scripts/verify.ps1` | 备份恢复未做（T33）；A33/A34 未执行 |
 | R27 AI 与文档 | M | 部分实现（README/AGENTS/CONSTRAINTS/plan/todo/报告） | 根目录与 `tests/reports/` | PRD、接口/数据/权限/状态文档、完整测试记录未齐（T35） |
 

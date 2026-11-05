@@ -22,8 +22,8 @@ backend tests            FAIL   (连接测试库失败)
 ## 修复
 
 1. `verify.ps1`：数据库未启动时，迁移检查与后端测试标记 `SKIP` 并给出可操作提示，不再产生 3 条误导性 FAIL；提示改为 `run .\scripts\start-db.cmd`。
-2. `backend/tests/global-setup.ts`：测试前先探测 `DATABASE_URL_TEST` 的 TCP 端口，失败时直接报
-   `无法连接测试数据库（127.0.0.1:55432）… 请先运行 scripts\start-db.cmd。`
+2. `backend/tests/integration/helper.ts`：集成测试启动前用 Prisma `SELECT 1` 探测 `DATABASE_URL_TEST`，失败时直接报
+   `无法连接测试数据库（…）… 请先运行 scripts\start-db.cmd。`（原 `tests/global-setup.ts` 的 TCP 探测在本机 Vitest 的 globalSetup 环境被系统拒绝 `EACCES`，已删除，改为与测试相同的 Prisma 连接探测。）
 3. `docs/operations.md`：记录“数据库不会自动启动”、日志位置、过期 `postmaster.pid` 的处理与常见失败表。
 
 ## 未采用

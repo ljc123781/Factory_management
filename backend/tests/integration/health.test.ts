@@ -1,36 +1,35 @@
-import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildApp } from '../../src/app.js';
+import { startTestServer, type TestServer } from './helper.js';
 
-let app: FastifyInstance;
+let server: TestServer;
 
 beforeAll(async () => {
-  app = buildApp({ logger: false });
-  await app.ready();
+  // Real HTTP on an ephemeral port, same stack as production.
+  server = await startTestServer();
 });
 
 afterAll(async () => {
-  await app.close();
+  await server.close();
 });
 
 describe('health endpoints', () => {
   it('GET /api/v1/health returns ok and a request id header', async () => {
-    const response = await app.inject({ method: 'GET', url: '/api/v1/health' });
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ status: 'ok' });
-    expect(response.headers['x-request-id']).toBeTruthy();
+    const response = await fetch(`${server.baseUrl}/api/v1/health`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: 'ok' });
+    expect(response.headers.get('x-request-id')).toBeTruthy();
   });
 
   it('GET /api/v1/ready checks the database', async () => {
-    const response = await app.inject({ method: 'GET', url: '/api/v1/ready' });
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ status: 'ready', database: 'up' });
+    const response = await fetch(`${server.baseUrl}/api/v1/ready`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: 'ready', database: 'up' });
   });
 
   it('unknown routes return a structured 404 without stack traces', async () => {
-    const response = await app.inject({ method: 'GET', url: '/api/v1/does-not-exist' });
-    expect(response.statusCode).toBe(404);
-    const body = response.json();
+    const response = await fetch(`${server.baseUrl}/api/v1/does-not-exist`);
+    expect(response.status).toBe(404);
+    const body = (await response.json()) as { error: { code: string }; requestId: string };
     expect(body.error.code).toBe('ROUTE_NOT_FOUND');
     expect(body.requestId).toBeTruthy();
     expect(JSON.stringify(body)).not.toContain('stack');

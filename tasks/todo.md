@@ -12,7 +12,7 @@
 | T02 | PostgreSQL 便携版 + dev/test 库 + 脚本 | R26 | 已完成 |
 | T03 | 后端骨架、配置校验、统一错误、health/ready | R25/R26 | 已完成 |
 | T04 | 前端骨架、api 客户端、五状态、布局 | R27 | 已完成 |
-| T05 | 幂等执行器、审计写入器、金额工具、测试夹具 | R25 | 未开始 |
+| T05 | 幂等执行器、审计写入器、金额工具、测试夹具 | R25 | 已完成 |
 | T06 | 身份数据模型（用户/会话/部门/员工） | R01 | 未开始 |
 | T07 | 登录/登出/me，Cookie + scrypt | R01 | 未开始 |
 | T08 | 认证/角色/对象/字段权限 + 401/403 测试 | R01/R08 | 未开始 |
@@ -45,15 +45,19 @@
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
 
-## 当前任务 T02：PostgreSQL 便携版
+## 最近完成 T05：公共机制与测试基建
 
-- [x] 下载 PostgreSQL 17.6 Windows x64 二进制（`D:\tools\postgresql-17.6.zip`，329,891,687 bytes）
-- [x] 编写 `scripts/install-db.ps1`、`start-db.ps1`、`stop-db.ps1` 及 `.cmd` 包装器
-- [x] 解压并初始化集群 `D:\data\factory-pg`（端口 55432）
-- [x] 创建 `factory_dev`、`factory_test`
-- [x] 记录实测输出到 `tests/reports/T02-db-setup.md`
+- [x] `IdempotencyRecord`、`AuditLog` 模型与迁移 `20261105042117_t05_common`（dev/test 均已应用）
+- [x] `canonicalize`/`hashPayload`、`yuanToCents`/`formatCents`/`grossMarginBp`
+- [x] 先抢占的幂等执行器（重放 / 异体 409 / 进行中 409 / 失败释放键 / 过期复用）
+- [x] 审计写入器（事务内可用、敏感字段脱敏）
+- [x] 真实 HTTP 测试夹具（随机端口、TRUNCATE 清理、`_test` 库名守卫）
+- [x] `pnpm -C backend test`：4 文件 28 项全部通过；typecheck 通过
+- [x] 反向验证：`DATABASE_URL_TEST` 指向 `factory_dev` 时拒绝运行（退出码 1）
+- [x] 记录 `tests/reports/T05-common.md`
 
 验收标准：
-- [x] `pg_isready -p 55432` 返回 accepting connections。
-- [x] 两个库均存在，测试库名以 `_test` 结尾。
-- [x] 停止/启动脚本各执行一次成功（退出码 0）。
+- [x] 同键并发只执行一次，所有调用拿到一致响应。
+- [x] 同键异体返回 409 且不执行业务。
+- [x] 审计快照不含密码/token 等敏感值。
+- [x] 金额转换与格式化有单元测试覆盖。

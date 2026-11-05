@@ -13,3 +13,45 @@ model AppMeta {
   value     String
   updatedAt DateTime @updatedAt
 }
+
+/// One row per (scope, key). The unique constraint is what makes a retried
+/// request execute exactly once: INSERT ... ON CONFLICT DO NOTHING claims the
+/// key, and the stored response is replayed on later attempts.
+model IdempotencyRecord {
+  id             String   @id @default(uuid())
+  scope          String
+  key            String
+  actorId        String?
+  resourceId     String?
+  requestHash    String
+  status         String   @default("IN_PROGRESS")
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  expiresAt      DateTime
+
+  @@unique([scope, key])
+  @@index([expiresAt])
+}
+
+/// Append-only audit trail. `before`/`after` are redacted snapshots and must
+/// never contain passwords, tokens, cookies or other secrets.
+model AuditLog {
+  id           String   @id @default(uuid())
+  actorId      String?
+  action       String
+  resourceType String
+  resourceId   String?
+  requestId    String?
+  result       String
+  before       Json?
+  after        Json?
+  metadata     Json?
+  ip           String?
+  createdAt    DateTime @default(now())
+
+  @@index([resourceType, resourceId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+}
