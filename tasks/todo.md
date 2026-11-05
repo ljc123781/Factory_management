@@ -16,7 +16,7 @@
 | T06 | 身份数据模型（用户/会话/部门/员工） | R01 | 已完成 |
 | T07 | 登录/登出/me，Cookie + scrypt | R01 | 已完成 |
 | T08 | 认证/角色/对象/字段权限 + 401/403 测试 | R01/R08 | 已完成 |
-| T09 | 登录页与角色入口，切换身份清缓存 | R01 | 未开始 |
+| T09 | 登录页与角色入口，切换身份清缓存 | R01 | 已完成 |
 | T10 | 主数据 API（客户/供应商/配件/部门/员工） | R02 | 未开始 |
 | T11 | 主数据页面 + A03 | R02 | 未开始 |
 | T12 | 订单/明细模型、单号、快照、整数分 | R03 | 未开始 |
@@ -45,19 +45,30 @@
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
 
-## 最近完成 T08：授权守卫与字段可见性
+## 最近完成 T09：登录页与角色入口
 
-- [x] `backend/src/auth/guards.ts`：`authenticate`、`requireRole(...roles)`、`requireDepartmentScope(param)`、行级 `assertDepartmentAccess`、`canAccessDepartment`
-- [x] 守卫自行解析会话：漏写 `authenticate` 也不会把有效 Cookie 当匿名；无效会话 401，角色/部门不符 403
-- [x] 身份只来自 `factory_session`：忽略 `x-role`、`x-user-id` 和请求体 `actorId`
-- [x] `backend/src/auth/projection.ts`：显式 allowlist 投影、列表投影、嵌套成本字段断言、条件放行（`projectForRole`）
-- [x] 管理员可跨部门并看成本；现场角色只能访问本部门，响应无采购价/销售价/利润；生产仅获准工艺价
-- [x] 真实 HTTP 测试 17 项 + 投影单元测试 10 项；全量 `pnpm --filter @factory/backend test`：9 文件 82 项通过
-- [x] `docs/permissions.md` 权限矩阵与实现映射；`docs/api-contract.md` 增加授权约定
-- [x] 记录 `tests/reports/T08-authorization.md`
+- [x] `/login` 品牌页 + 邮箱/密码校验 + 错误提示 + 登录 loading
+- [x] 五个演示账号一键填充（不自动提交），密码 `Factory123!`
+- [x] 按角色跳转：管理员 `/admin`，现场四角色各自 `/tablet/*`
+- [x] `RequireAuth` / `RequireRole` / `RoleHomeRedirect`：匿名回登录、越权重定向、保留来源路径
+- [x] 登录成功清除旧查询缓存，退出清空全部缓存并撤销服务端会话
+- [x] 管理端与现场端显示姓名、角色、部门，退出按钮
+- [x] 现场端底部菜单按角色过滤；管理员可见全部
+- [x] Edge headless + 生产预览完成 14 项真实浏览器检查，截图留存
+- [x] `pnpm -r typecheck` 通过；`frontend build` 通过；`verify.cmd` PASS=12 FAIL=0 SKIP=0
+- [x] 记录 `tests/reports/T09-frontend-auth.md`
 
 验收标准：
-- [x] 无凭证访问受保护路由返回 401，伪造 `x-role`/`actorId` 不获得权限。
-- [x] 跨部门读取返回 403，管理员可跨部门。
-- [x] 品控/物流/包装响应无采购价、销售价、利润；生产无采购/销售价。
-- [x] allowlist 之外的内部字段不出现在响应中。
+- [x] 正确账号登录后进入角色首页，不显示其他角色的导航。
+- [x] 直接输入越权 URL 被送回自己的首页。
+- [x] 刷新后仍保持登录，退出后受保护页面立即不可访问。
+- [x] 登录页失败时有可读错误，不出现空白页或堆栈。
+
+## 已完成 T08：授权守卫与字段可见性
+
+- [x] `backend/src/auth/guards.ts`：`authenticate`、`requireRole(...roles)`、`requireDepartmentScope(param)`、`assertDepartmentAccess`、`canAccessDepartment`
+- [x] 守卫自行解析会话；无效会话 401，角色/部门不符 403
+- [x] 身份只来自 `factory_session`：忽略 `x-role`、`x-user-id` 和请求体 `actorId`
+- [x] `backend/src/auth/projection.ts`：allowlist 投影、列表投影、嵌套成本字段断言、`projectForRole`
+- [x] 真实 HTTP 权限测试 17 项 + 投影单元测试 10 项；全量 9 文件 82 项通过
+- [x] `docs/permissions.md` 权限矩阵与实现映射；`tests/reports/T08-authorization.md`

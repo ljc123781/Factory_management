@@ -1,6 +1,7 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import AdminLayout from './app/AdminLayout';
 import TabletLayout from './app/TabletLayout';
+import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards';
 import DashboardPage from './pages/admin/DashboardPage';
 import ExceptionsPage from './pages/admin/ExceptionsPage';
 import InventoryPage from './pages/admin/InventoryPage';
@@ -16,24 +17,65 @@ import QcPage from './pages/tablet/QcPage';
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/admin" replace />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/admin" element={<AdminLayout />}>
-        <Route index element={<DashboardPage />} />
-        <Route path="orders" element={<OrdersPage />} />
-        <Route path="master-data" element={<MasterDataPage />} />
-        <Route path="inventory" element={<InventoryPage />} />
-        <Route path="notifications" element={<NotificationsPage />} />
-        <Route path="exceptions" element={<ExceptionsPage />} />
+
+      <Route element={<RequireAuth />}>
+        <Route path="/" element={<RoleHomeRedirect />} />
+
+        <Route
+          path="/admin"
+          element={
+            <RequireRole roles={['ADMIN']}>
+              <AdminLayout />
+            </RequireRole>
+          }
+        >
+          <Route index element={<DashboardPage />} />
+          <Route path="orders" element={<OrdersPage />} />
+          <Route path="master-data" element={<MasterDataPage />} />
+          <Route path="inventory" element={<InventoryPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="exceptions" element={<ExceptionsPage />} />
+        </Route>
+
+        <Route path="/tablet" element={<TabletLayout />}>
+          <Route index element={<RoleHomeRedirect />} />
+          <Route
+            path="logistics"
+            element={
+              <RequireRole roles={['LOGISTICS', 'ADMIN']}>
+                <LogisticsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="production"
+            element={
+              <RequireRole roles={['PRODUCTION', 'ADMIN']}>
+                <ProductionPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="qc"
+            element={
+              <RequireRole roles={['QC', 'ADMIN']}>
+                <QcPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="packing"
+            element={
+              <RequireRole roles={['PACKAGING', 'ADMIN']}>
+                <PackingPage />
+              </RequireRole>
+            }
+          />
+        </Route>
+
+        <Route path="*" element={<RoleHomeRedirect />} />
       </Route>
-      <Route path="/tablet" element={<TabletLayout />}>
-        <Route index element={<Navigate to="/tablet/logistics" replace />} />
-        <Route path="logistics" element={<LogisticsPage />} />
-        <Route path="production" element={<ProductionPage />} />
-        <Route path="qc" element={<QcPage />} />
-        <Route path="packing" element={<PackingPage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>
   );
 }

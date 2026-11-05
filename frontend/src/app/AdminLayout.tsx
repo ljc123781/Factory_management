@@ -7,8 +7,11 @@ import {
   HomeOutlined,
   LogoutOutlined,
 } from '@ant-design/icons';
-import { Layout, Menu, Space, Tag, Typography } from 'antd';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Button, Layout, Menu, Space, Tag, Typography } from 'antd';
+import { useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/AuthProvider';
+import { ROLE_LABELS } from '../auth/roles';
 
 const { Header, Sider, Content } = Layout;
 
@@ -23,6 +26,21 @@ const items = [
 
 export default function AdminLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  if (!user) return null;
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -37,15 +55,24 @@ export default function AdminLayout() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 12,
             paddingInline: 16,
+            height: 64,
           }}
         >
           <Typography.Text strong>管理后台</Typography.Text>
-          <Space>
-            <Tag color="blue">未登录（认证在 T09 接入）</Tag>
-            <Link to="/login">
-              <LogoutOutlined /> 登录
-            </Link>
+          <Space size="middle">
+            <div style={{ textAlign: 'right', lineHeight: 1.3 }}>
+              <div>{user.name}</div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {ROLE_LABELS[user.role]}
+                {user.department ? ` · ${user.department.name}` : ''}
+              </Typography.Text>
+            </div>
+            <Tag color="blue">{user.email}</Tag>
+            <Button icon={<LogoutOutlined />} onClick={handleLogout} loading={loggingOut}>
+              退出
+            </Button>
           </Space>
         </Header>
         <Content style={{ margin: 16 }}>
