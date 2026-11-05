@@ -6,6 +6,11 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+# pnpm.ps1 writes lifecycle lines to stderr; PowerShell 7.3+ would otherwise turn
+# a successful native command into an ErrorRecord and a non-zero script exit.
+if (Get-Variable PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
+  $PSNativeCommandUseErrorActionPreference = $false
+}
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
