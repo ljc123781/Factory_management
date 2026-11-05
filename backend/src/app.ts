@@ -6,6 +6,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { config } from './config.js';
 import { prisma } from './common/db.js';
 import { registerErrorHandler } from './common/errors.js';
+import { authRoutes } from './routes/auth.js';
 
 export interface BuildAppOptions {
   logger?: boolean;
@@ -34,6 +35,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   });
 
   registerErrorHandler(app);
+  app.register(authRoutes);
 
   app.get('/api/v1/health', async () => ({
     status: 'ok',

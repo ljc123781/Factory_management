@@ -14,7 +14,7 @@
 | T04 | 前端骨架、api 客户端、五状态、布局 | R27 | 已完成 |
 | T05 | 幂等执行器、审计写入器、金额工具、测试夹具 | R25 | 已完成 |
 | T06 | 身份数据模型（用户/会话/部门/员工） | R01 | 已完成 |
-| T07 | 登录/登出/me，Cookie + scrypt | R01 | 未开始 |
+| T07 | 登录/登出/me，Cookie + scrypt | R01 | 已完成 |
 | T08 | 认证/角色/对象/字段权限 + 401/403 测试 | R01/R08 | 未开始 |
 | T09 | 登录页与角色入口，切换身份清缓存 | R01 | 未开始 |
 | T10 | 主数据 API（客户/供应商/配件/部门/员工） | R02 | 未开始 |
@@ -45,19 +45,22 @@
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
 
-## 最近完成 T06：身份数据模型
+## 最近完成 T07：登录 / 登出 / 当前身份
 
-- [x] `Role`（ADMIN/LOGISTICS/PRODUCTION/QC/PACKAGING）与 `DepartmentCategory` 枚举
-- [x] `Department`（code 唯一、category、active）、`Employee`（employeeNo 唯一、部门、active）
-- [x] `AdminUser`（email 唯一、scrypt 哈希、role、active、可选部门）与 `Session`（tokenHash 唯一、过期/撤销）
-- [x] 迁移 `20261105043735_t06_identity`（dev/test 均已应用）；外键 RESTRICT、会话 CASCADE、查询索引
-- [x] scrypt 密码哈希/校验模块（参数自带、常量时间比较）
-- [x] 合成种子：5 部门、6 员工、6 账号（ADM/LOG/PRO-A/PRO-B/QC/PACK），可重复执行
-- [x] `pnpm --filter @factory/backend test`：6 文件 41 项全部通过；typecheck 通过
-- [x] 记录 `tests/reports/T06-identity.md`
+- [x] `POST /api/v1/auth/login`：Zod 校验、scrypt 校验、未知邮箱与错误密码统一 401 文案、未知账号也执行一次哈希以减小时间差
+- [x] 登录成功创建 32 字节随机会话 token，库中只存 SHA-256；`HttpOnly; SameSite=Lax; Path=/` Cookie，生产环境加 `Secure`
+- [x] `GET /api/v1/auth/me`：每次请求查 Session + 用户 `active`/`role`；改角色、停用账号、过期、撤销立即生效
+- [x] `POST /api/v1/auth/logout`：撤销会话、清 Cookie、无会话也返回 204（幂等）
+- [x] 角色与部门类别一致性校验：不匹配或部门停用时拒绝登录（403 `ACCOUNT_MISCONFIGURED`）
+- [x] 登录/登出写审计，不记录密码或 token
+- [x] 真实 HTTP 集成测试 14 项（Cookie 标志、哈希落库、统一失败、过期/撤销、审计）
+- [x] `pnpm --filter @factory/backend test`：7 文件 55 项全部通过；typecheck 通过
+- [x] 记录 `tests/reports/T07-auth.md`
 
 验收标准：
-- [x] 邮箱、员工编号、会话 tokenHash 均不可重复。
-- [x] 有员工的部门不能物理删除（外键拒绝）。
-- [x] 密码只存 scrypt 哈希，错误密码校验返回 false。
-- [x] 种子重复执行不产生重复数据，默认不覆盖已有密码。
+- [x] 正确账号登录后 `Set-Cookie` 带 HttpOnly、SameSite=Lax、Path=/，响应体无密码哈希。
+- [x] 数据库中的会话 token 是哈希，不是 Cookie 明文。
+- [x] 错误密码、未知邮箱、停用账号返回相同的 401 错误体。
+- [x] 退出后原 Cookie 再访问 `/me` 返回 401。
+- [x] 角色/部门不匹配的账号不能获得会话。
+- [x] 无凭证访问 `/me` 返回结构化 401，无堆栈。

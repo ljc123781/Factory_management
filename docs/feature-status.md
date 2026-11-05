@@ -5,7 +5,7 @@
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
 | --- | --- | --- | --- | --- |
-| R01 身份 | M | 部分实现（账号/会话/部门/员工模型与合成种子；登录待 T07） | `backend/prisma/schema.prisma`、`backend/src/auth/` | 真实认证、会话校验与越权测试 T07–T09 |
+| R01 身份 | M | 部分实现（账号/会话/部门/员工模型、登录/登出/me、Cookie 会话；授权守卫待 T08） | `backend/prisma/schema.prisma`、`backend/src/auth/`、`backend/src/routes/auth.ts` | 真实认证已可用；跨部门/字段裁剪与 403 测试 T08，登录页 T09 |
 | R02 基础数据 | M | 未实现 | — | T10–T11 |
 | R03 订单 | M | 未实现 | — | T12–T14 |
 | R04 采购 | M | 未实现 | — | T15 |
