@@ -29,6 +29,19 @@ enum DepartmentCategory {
   PACKAGING
 }
 
+/// Main-line order states. Transitions are guarded by explicit actions, never by
+/// a generic status PATCH; the order row is the aggregate root for quantities.
+enum OrderStatus {
+  PENDING_PURCHASE
+  PURCHASING
+  IN_PRODUCTION
+  PENDING_QC
+  QC_DONE
+  PACKING
+  SHIPPING
+  COMPLETED
+}
+
 /// A department is the unit used for object-level authorization (a production
 /// user may only act on tasks of their own department). Categories mirror the
 /// four site roles; ADMIN has no department.
@@ -53,8 +66,8 @@ model Department {
 /// not a login account; accounts live in AdminUser and may optionally point at
 /// an employee record.
 model Employee {
-  id           String   @id @default(uuid())
-  employeeNo   String   @unique
+  id           String    @id @default(uuid())
+  employeeNo   String    @unique
   name         String
   phone        String?
   departmentId String
@@ -82,6 +95,8 @@ model Customer {
   deletedAt   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+
+  orders Order[]
 
   @@index([active, deletedAt])
   @@index([name])
@@ -118,9 +133,68 @@ model Part {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
+  orderItems OrderItem[]
+
   @@unique([name, spec])
   @@index([active, deletedAt])
   @@index([name])
+}
+
+/// Business order. The UUID is the permanent internal identity; `orderNo` is the
+/// human-facing unique number generated from a per-day counter. Customer fields
+/// are copied at creation so a later master-data rename never rewrites history.
+model Order {
+  id                  String      @id @default(uuid())
+  orderNo             String      @unique
+  customerId          String
+  customerCode        String
+  customerName        String
+  customerContactName String?
+  customerPhone       String?
+  dueDate             DateTime
+  status              OrderStatus @default(PENDING_PURCHASE)
+  remark              String?
+  createdById         String
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  customer  Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy AdminUser   @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items     OrderItem[]
+
+  @@index([status, createdAt])
+  @@index([customerId, createdAt])
+  @@index([dueDate])
+  @@index([createdAt, id])
+}
+
+/// One product line of an order. Name, specification, code and unit price are
+/// snapshots; later master-data edits must not change historical amounts.
+model OrderItem {
+  id             String   @id @default(uuid())
+  orderId        String
+  partId         String
+  productCode    String
+  productName    String
+  productSpec    String
+  quantity       Int
+  unitPriceCents Int
+  createdAt      DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  part  Part  @relation(fields: [partId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([partId])
+}
+
+/// Daily number allocator. The single-row counter is incremented with
+/// INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING inside the order
+/// transaction, so concurrent creates cannot receive the same display number.
+model SequenceCounter {
+  key       String   @id
+  value     Int
+  updatedAt DateTime @updatedAt
 }
 
 /// Login account for every role (administrator and the four on-site roles).
@@ -139,6 +213,7 @@ model AdminUser {
 
   department Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   sessions   Session[]
+  orders     Order[]
 
   @@index([role, active])
   @@index([departmentId])

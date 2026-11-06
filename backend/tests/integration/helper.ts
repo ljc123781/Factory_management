@@ -25,15 +25,23 @@ export function assertTestDatabase(): void {
  */
 export async function assertDatabaseReachable(): Promise<void> {
   assertTestDatabase();
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(
-      `无法连接测试数据库（${config.databaseUrl}）：${message}\n请先运行 scripts\\start-db.cmd，并确认 DATABASE_URL_TEST 指向 *_test 库。`,
-      { cause: error },
-    );
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return;
+    } catch (error) {
+      lastError = error;
+      // A test run can briefly exhaust local connection slots while the
+      // previous worker's engine shuts down. Retry before failing the file.
+      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 500));
+    }
   }
+  const message = lastError instanceof Error ? lastError.message : String(lastError);
+  throw new Error(
+    `无法连接测试数据库（${config.databaseUrl}）：${message}\n请先运行 scripts\\start-db.cmd，并确认 DATABASE_URL_TEST 指向 *_test 库。`,
+    { cause: lastError },
+  );
 }
 
 /** Truncate every application table (never _prisma_migrations) in the test DB. */

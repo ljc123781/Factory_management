@@ -1,7 +1,7 @@
-# 数据字典（身份与主数据）
+# 数据字典（身份、主数据与订单）
 
-版本：v0.1（2026-11-05，T10）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据。订单、采购、生产、库存等表在后续任务追加。
+版本：v0.2（2026-11-06，T12）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型。采购、生产、库存等表在后续任务追加。
 
 ## 约定
 
@@ -105,6 +105,55 @@
 
 唯一约束：`(name, spec)` —— 同名不同规格是两种配件。索引：`(active, deletedAt)`、`(name)`。
 
+## 订单
+
+### Order（订单）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID，永久内部身份 |
+| `orderNo` | text | 唯一展示号，`ORD-YYYYMMDD-0001`，按北京自然日生成 |
+| `customerId` | text | 外键 → Customer，`onDelete: Restrict` |
+| `customerCode` / `customerName` | text | 建单时的客户快照，后续改名不改历史 |
+| `customerContactName` / `customerPhone` | text? | 联系人/电话快照 |
+| `dueDate` | timestamp | 交期；按北京时间自然日解释 |
+| `status` | enum | `PENDING_PURCHASE` 起步，见订单状态机 |
+| `remark` | text? | 备注 |
+| `createdById` | text | 外键 → AdminUser，`onDelete: Restrict` |
+| `createdAt` / `updatedAt` | timestamp | 审计时间 |
+
+索引：`(status, createdAt)`、`(customerId, createdAt)`、`(dueDate)`、`(createdAt, id)`。列表固定 `createdAt desc, id desc`，不按单号字符串排序。
+
+### OrderItem（订单明细）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，稳定 itemId |
+| `orderId` | text | 外键 → Order，`onDelete: Cascade` |
+| `partId` | text | 外键 → Part，`onDelete: Restrict` |
+| `productCode` / `productName` / `productSpec` | text | 建单时产品快照 |
+| `quantity` | integer | `CHECK quantity > 0`，正整数 |
+| `unitPriceCents` | integer | `CHECK unitPriceCents >= 0`，整数分 |
+| `createdAt` | timestamp | 创建时间 |
+
+索引：`(orderId)`、`(partId)`。行金额由 `quantity * unitPriceCents` 计算，不在数据库另存一份可漂移的合计。
+
+### SequenceCounter（展示号计数器）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `key` | text | 主键，如 `order:20261106` |
+| `value` | integer | 当日已分配的最大序号 |
+| `updatedAt` | timestamp | 更新时间 |
+
+分配使用 `INSERT ... ON CONFLICT (key) DO UPDATE SET value = value + 1 RETURNING value`，与建单在同一事务；回滚会一并回滚计数。并发下不重复，但允许因回滚产生空号。
+
+### 订单状态
+
+`PENDING_PURCHASE → PURCHASING → IN_PRODUCTION → PENDING_QC → QC_DONE → PACKING → SHIPPING → COMPLETED`
+
+状态只由业务动作推动，不提供通用 `PATCH status`；每次动作仍需按数量闸门和角色重新校验。M 阶段不实现 `PARTIAL_ARRIVED` 等 F 分支。
+
 ### AuditLog（审计）
 
 | 字段 | 类型 | 说明 |
@@ -128,3 +177,5 @@
 | `20261105042117_t05_common` | 幂等记录、审计日志 |
 | `20261105043735_t06_identity` | 部门、员工、账号、会话 |
 | `20261105152000_t10_master_data` | 客户、供应商、配件；部门/员工软停用字段与唯一约束 |
+| `20261106042406_t12_orders` | 订单、订单明细、展示号计数器 |
+| `20261106042500_t12_order_checks` | 明细数量 > 0、单价分 >= 0 的 CHECK 约束 |

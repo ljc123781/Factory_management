@@ -1,13 +1,13 @@
 # 功能状态表（R01–R27）
 
-版本：v1.5 ｜ 更新：2026-11-05 ｜ 阶段：T01–T11（主数据页面）
+版本：v1.6 ｜ 更新：2026-11-06 ｜ 阶段：T01–T12（订单模型）
 说明：`未实现` 表示无可运行行为；`部分实现` 表示只有基础设施、尚不满足该条 M 的可观察验收；**不预填“已验收”**。F 全部未选做。
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
 | --- | --- | --- | --- | --- |
 | R01 身份 | M | 已实现（账号/会话/部门/员工模型、登录/登出/me、Cookie 会话、角色/部门守卫与字段投影、登录页与角色入口） | `backend/prisma/schema.prisma`、`backend/src/auth/`、`backend/src/routes/auth.ts`、`frontend/src/auth/`、`frontend/src/pages/LoginPage.tsx` | 真实认证与 401/403、前端角色路由、退出清缓存均可用；演示账号见 README |
 | R02 基础数据 | M | 已实现（五类主数据 API + 管理页面；软停用、唯一冲突、审计、员工部门下拉） | `backend/src/routes/master-data.ts`、`frontend/src/pages/admin/MasterDataPage.tsx`、`frontend/src/pages/admin/master-data/MasterDataPanel.tsx`、`backend/tests/integration/master-data.test.ts` | 管理员可增查改停用客户/供应商/配件/部门/员工；已停用默认过滤且页面只读；无物理删除；A03 的订单快照/采购选择待 T12/T15 补验 |
-| R03 订单 | M | 未实现 | — | T12–T14 |
+| R03 订单 | M | 部分实现（订单/明细模型、客户与产品快照、并发安全展示号、整数分与 CHECK 约束；建单 API/页面待 T13–T14） | `backend/prisma/schema.prisma`、`backend/src/orders/order-number.ts`、`backend/tests/integration/order-model.test.ts` | 模型层验证 12 并发单号唯一、改名不改历史快照、引用禁止物理删除；尚无 HTTP 建单接口 |
 | R04 采购 | M | 未实现 | — | T15 |
 | R05 到货 | M | 未实现 | — | T16–T17 |
 | R06 电镀 | M | 未实现（页面须标不适用） | — | T22/T23 标注 |
