@@ -328,3 +328,75 @@ describe('GET arrival history', () => {
     expect(qc.status).toBe(403);
   });
 });
+
+describe('arrival queue and idempotency lookup', () => {
+  it('lists pending purchase lines with remaining quantity for logistics and admin only', async () => {
+    const { purchaseItemId, purchase } = await createPurchase();
+
+    const anonymous = await fetch(`${server.baseUrl}/api/v1/arrivals/pending`);
+    expect(anonymous.status).toBe(401);
+    expect((await api('/arrivals/pending', {}, qcCookie)).status).toBe(403);
+
+    const first = await api('/arrivals/pending', {}, logisticsCookie);
+    expect(first.status).toBe(200);
+    const firstBody = (await first.json()) as any;
+    expect(firstBody.data).toHaveLength(1);
+    expect(firstBody.data[0]).toMatchObject({
+      purchaseItemId,
+      purchaseNo: purchase.purchaseNo,
+      purchaseQuantity: 100,
+      arrivedQuantity: 0,
+      remainingQuantity: 100,
+    });
+
+    expect((await arrival(purchaseItemId, 'arrival-queue-partial', { quantity: 40 })).status).toBe(201);
+    const partial = (await (await api('/arrivals/pending', {}, logisticsCookie)).json()) as any;
+    expect(partial.data[0]).toMatchObject({ arrivedQuantity: 40, remainingQuantity: 60 });
+
+    expect((await arrival(purchaseItemId, 'arrival-queue-rest', { quantity: 60 })).status).toBe(201);
+    const done = (await (await api('/arrivals/pending', {}, logisticsCookie)).json()) as any;
+    expect(done.data).toHaveLength(0);
+
+    expect((await api('/arrivals/pending')).status).toBe(200);
+  });
+
+  it('returns the stored arrival for a completed key and 404 for an unknown key', async () => {
+    const { purchaseItemId } = await createPurchase();
+    const key = 'arrival-lookup-completed';
+    const created = await arrival(purchaseItemId, key, { quantity: 25, remark: '查询测试' });
+    expect(created.status).toBe(201);
+    const createdBody = (await created.json()) as any;
+
+    const found = await api(`/arrivals/by-key/${key}`, {}, logisticsCookie);
+    expect(found.status).toBe(200);
+    const foundBody = (await found.json()) as any;
+    expect(foundBody.data).toMatchObject({
+      key,
+      status: 'COMPLETED',
+      responseStatus: 201,
+      resourceId: purchaseItemId,
+    });
+    expect(foundBody.data.arrival.id).toBe(createdBody.data.id);
+    expect(foundBody.data.arrival.quantity).toBe(25);
+
+    expect((await api(`/arrivals/by-key/${key}`, {}, qcCookie)).status).toBe(403);
+    expect((await api('/arrivals/by-key/does-not-exist', {}, logisticsCookie)).status).toBe(404);
+  });
+
+  it('returns 202 while the key is still in progress', async () => {
+    await prisma.idempotencyRecord.create({
+      data: {
+        scope: 'purchase-arrival',
+        key: 'arrival-lookup-in-progress',
+        requestHash: 'pending',
+        status: 'IN_PROGRESS',
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    const response = await api('/arrivals/by-key/arrival-lookup-in-progress', {}, logisticsCookie);
+    expect(response.status).toBe(202);
+    const body = (await response.json()) as any;
+    expect(body.data.status).toBe('IN_PROGRESS');
+  });
+});

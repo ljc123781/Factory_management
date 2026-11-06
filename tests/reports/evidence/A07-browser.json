@@ -1,0 +1,115 @@
+{
+  "first": {
+    "purchaseNo": "PO-20261106-0003",
+    "orderNo": "ORD-20261106-0006",
+    "itemId": "7f1a111c-159a-4a13-8577-6276d52cae66"
+  },
+  "second": {
+    "purchaseNo": "PO-20261106-0004",
+    "orderNo": "ORD-20261106-0007",
+    "itemId": "8a967057-c5b7-4c24-8a57-c9acb479825a"
+  },
+  "arrivals": {
+    "first": {
+      "purchaseItemId": "7f1a111c-159a-4a13-8577-6276d52cae66",
+      "purchaseOrderId": "7550b70c-c581-434c-859d-0093412f90cf",
+      "purchaseNo": "PO-20261106-0003",
+      "purchaseQuantity": 100,
+      "arrivedQuantity": 100,
+      "remainingQuantity": 0,
+      "arrivals": [
+        {
+          "id": "f68b275a-12f1-4ea0-ad50-c52f9b9ddff2",
+          "quantity": 100,
+          "arrivedAt": "2026-11-06T14:48:19.615Z",
+          "remark": null,
+          "createdBy": {
+            "id": "24a84ac6-b573-41b9-9aeb-040940ba7b0f",
+            "name": "物流专员",
+            "email": "logistics@factory.local"
+          },
+          "createdAt": "2026-11-06T14:48:19.617Z"
+        }
+      ]
+    },
+    "second": {
+      "purchaseItemId": "8a967057-c5b7-4c24-8a57-c9acb479825a",
+      "purchaseOrderId": "198081a5-f83b-489b-9196-754e5de9c5c0",
+      "purchaseNo": "PO-20261106-0004",
+      "purchaseQuantity": 100,
+      "arrivedQuantity": 100,
+      "remainingQuantity": 0,
+      "arrivals": [
+        {
+          "id": "475c2507-ac9a-4ff3-a657-9bc735aa12bc",
+          "quantity": 100,
+          "arrivedAt": "2026-11-06T14:48:33.882Z",
+          "remark": null,
+          "createdBy": {
+            "id": "24a84ac6-b573-41b9-9aeb-040940ba7b0f",
+            "name": "物流专员",
+            "email": "logistics@factory.local"
+          },
+          "createdAt": "2026-11-06T14:48:33.883Z"
+        }
+      ]
+    }
+  },
+  "results": [
+    {
+      "name": "物流账号进入到货页",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "待收货列表含两张采购单",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "打开第一张采购单",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "超时显示结果未知",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "按幂等键查询到已成功结果",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "第一次到货数据库仅 1 行",
+      "ok": true,
+      "detail": "{\"purchaseItemId\":\"7f1a111c-159a-4a13-8577-6276d52cae66\",\"purchaseOrderId\":\"7550b70c-c581-434c-859d-0093412f90cf\",\"purchaseNo\":\"PO-20261106-0003\",\"purchaseQuantity\":100,\"arrivedQuantity\":100,\"remainingQuantity\":0,\"arrivals\":[{\"id\":\"f68b275a-12f1-4ea0-ad50-c52f9b9ddff2\",\"quantity\":100,\"arrivedAt\":\"2026-11-06T14:48:19.615Z\",\"remark\":null,\"createdBy\":{\"id\":\"24a84ac6-b573-41b9-9aeb-040940ba7b0f\",\"name\":\"物流专员\",\"email\":\"logistics@factory.local\"},\"createdAt\":\"2026-11-06T14:48:19.617Z\"}]}"
+    },
+    {
+      "name": "打开第二张采购单",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "同一幂等键重试成功",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "第二次到货数据库仅 1 行",
+      "ok": true,
+      "detail": "{\"purchaseItemId\":\"8a967057-c5b7-4c24-8a57-c9acb479825a\",\"purchaseOrderId\":\"198081a5-f83b-489b-9196-754e5de9c5c0\",\"purchaseNo\":\"PO-20261106-0004\",\"purchaseQuantity\":100,\"arrivedQuantity\":100,\"remainingQuantity\":0,\"arrivals\":[{\"id\":\"475c2507-ac9a-4ff3-a657-9bc735aa12bc\",\"quantity\":100,\"arrivedAt\":\"2026-11-06T14:48:33.882Z\",\"remark\":null,\"createdBy\":{\"id\":\"24a84ac6-b573-41b9-9aeb-040940ba7b0f\",\"name\":\"物流专员\",\"email\":\"logistics@factory.local\"},\"createdAt\":\"2026-11-06T14:48:33.883Z\"}]}"
+    },
+    {
+      "name": "生产角色到货被拒绝",
+      "ok": true,
+      "detail": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"没有权限执行此操作\"},\"requestId\":\"d98b1723-79c8-4f53-9fbe-00e487ddbd6c\"}"
+    },
+    {
+      "name": "两张采购单均已离开待收货队列",
+      "ok": true,
+      "detail": "[\"c8c8097a-daea-45ad-8317-9d84b3a4addc\"]"
+    }
+  ]
+}

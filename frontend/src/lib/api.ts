@@ -25,21 +25,41 @@ export class ApiError extends Error {
 
 type Json = Record<string, unknown> | unknown[];
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  if (init.body && !headers.has('content-type')) {
+interface RequestOptions extends RequestInit {
+  timeoutMs?: number;
+}
+
+async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+  const { timeoutMs, ...fetchInit } = init;
+  const headers = new Headers(fetchInit.headers);
+  if (fetchInit.body && !headers.has('content-type')) {
     headers.set('content-type', 'application/json');
   }
+
+  const controller = timeoutMs ? new AbortController() : undefined;
+  const timer = controller
+    ? setTimeout(() => controller.abort(), timeoutMs)
+    : undefined;
 
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
-      ...init,
+      ...fetchInit,
       headers,
       credentials: 'include',
+      signal: controller?.signal ?? fetchInit.signal,
     });
   } catch {
+    if (controller?.signal.aborted) {
+      throw new ApiError(
+        0,
+        'NETWORK_TIMEOUT',
+        '请求超时，结果未知。请求可能已被服务端处理，请使用同一幂等键重试或查询结果。',
+      );
+    }
     throw new ApiError(0, 'NETWORK_ERROR', '无法连接服务器，请检查网络或后端是否已启动');
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 
   const requestId = response.headers.get('x-request-id') ?? undefined;
@@ -62,8 +82,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
-    request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), headers }),
+  post: <T>(path: string, body?: unknown, headers?: Record<string, string>, timeoutMs?: number) =>
+    request<T>(path, {
+      method: 'POST',
+      body: body === undefined ? undefined : JSON.stringify(body),
+      headers,
+      timeoutMs,
+    }),
   patch: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
     request<T>(path, { method: 'PATCH', body: body === undefined ? undefined : JSON.stringify(body), headers }),
   del: <T>(path: string) => request<T>(path, { method: 'DELETE' }),

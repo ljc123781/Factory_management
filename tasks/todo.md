@@ -24,7 +24,7 @@
 | T14 | 建单与列表页面 + A04 | R03 | 已完成 |
 | T15 | 采购单 API/页面 + A06 | R04 | 已完成 |
 | T16 | 到货 + 幂等 + 累计守卫 | R05/R25 | 已完成 |
-| T17 | 到货页面 + 未知结果重试 + A07 | R05/R24 | 未开始 |
+| T17 | 到货页面 + 未知结果重试 + A07 | R05/R24 | 已完成 |
 | T18 | 生产下发/反馈 + A10 | R07 | 未开始 |
 | T19 | 质检录入 + PASS 决策 + A12 | R09 | 未开始 |
 | T20 | 包装闸门 + A14 | R10 | 未开始 |
@@ -94,6 +94,23 @@
 - [x] 100 件 × ¥12.50 预览与提交后均为 ¥1,250.00（125000 分）。
 - [x] 提交后详情显示客户/产品快照，刷新、独立 Cookie 会话 API 与第二浏览器均读回一致。
 - [x] 非法数量/价格由 API 拒绝且不落单（T13 集成测试覆盖）。
+
+## 最近完成 T17：到货页面与未知结果恢复
+
+- [x] `GET /api/v1/arrivals/pending`：管理员/物流可读，仅返回未到齐采购明细，含采购单/订单/供应商/配件/数量快照
+- [x] `GET /api/v1/arrivals/by-key/:key`：按幂等键查询，COMPLETED 200、IN_PROGRESS 202、不可见 404 `IDEMPOTENCY_NOT_FOUND`
+- [x] 物流现场页 `/tablet/logistics`：待收货卡片、登记 Modal、采购量/已到/剩余展示，提交携带 5 秒超时与 `Idempotency-Key`
+- [x] 幂等键保存在 `sessionStorage`（`factory:arrival-attempt:<purchaseItemId>`），刷新后可恢复未确认请求
+- [x] 超时/网络中断/冲突进入“结果未知，请勿新建另一笔”，提供“查询结果”和“同键重试”，成功后显示累计
+- [x] 3 项新增集成测试（pending 可见性、by-key 200/202/404、QC 403），到货测试 15/15；全量 15 文件 139 项通过
+- [x] A07 浏览器证据（`tests/reports/A07.md`）：CDP 扣住响应 6.5 秒制造超时，第一单选“查询结果”、第二单选“同键重试”，各 DB 仅 1 行；PRO-A 403；两单离开待收货
+- [x] 截图：`tests/reports/evidence/T17-arrival-pending.png`、`T17-arrival-unknown.png`、`T17-arrival-success.png`
+- [x] 文档：API 契约（pending/by-key）、feature-status R05/R24、README、T17 报告
+
+验收标准：
+- [x] 超时后页面明确提示结果未知，且不鼓励新建另一笔。
+- [x] 查询或同键重试都能回到同一条到货记录，累计不翻倍。
+- [x] 物流可写、生产/品控不可写，管理员可查。
 
 ## 最近完成 T16：到货 API 与幂等
 

@@ -276,6 +276,49 @@
 
 返回 `{ data: { purchaseItemId, purchaseOrderId, purchaseNo, purchaseQuantity, arrivedQuantity, remainingQuantity, arrivals: [...] } }`；管理员与物流可读，其他角色 403。
 
+### GET /api/v1/arrivals/pending
+
+返回尚未到齐的采购明细，供物流现场页展示。仅管理员/物流可读。
+
+```json
+{
+  "data": [
+    {
+      "purchaseItemId": "uuid",
+      "purchaseOrderId": "uuid",
+      "purchaseNo": "PO-20261106-0003",
+      "purchaseStatus": "ORDERED",
+      "orderId": "uuid",
+      "orderNo": "ORD-20261106-0006",
+      "customerName": "A07客户",
+      "dueDate": "2026-12-01",
+      "supplierName": "A07供应商",
+      "partCode": "PRT-A07-RM",
+      "partName": "A07原料",
+      "partSpec": "原料规格",
+      "partUnit": "件",
+      "purchaseQuantity": 100,
+      "arrivedQuantity": 0,
+      "remainingQuantity": 100
+    }
+  ]
+}
+```
+
+过滤剩余为 0 的明细；按采购明细创建时间、ID 升序。
+
+### GET /api/v1/arrivals/by-key/:key
+
+按幂等键查询一笔到货请求的结果，用于超时后的“查询结果”。仅管理员/物流可读；普通用户只能查询自己创建的键。
+
+| 状态 | 含义 |
+| --- | --- |
+| 200 | `COMPLETED`，`data` 含 `status`、`responseStatus`、`resourceId`、`arrival` |
+| 202 | `IN_PROGRESS`，服务端仍在处理，可稍后重试查询 |
+| 404 | 键不存在、已过期或不属于当前用户，`IDEMPOTENCY_NOT_FOUND` |
+
+`arrival` 取自首次成功响应的 `data`，字段与 POST 返回到货行一致。
+
 ### 到货错误码
 
 | 状态 | code | 场景 |
@@ -287,6 +330,7 @@
 | 409 | `ARRIVAL_EXCEEDS_PURCHASE` | 累计到货超过采购量 |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | 同键不同请求体 |
 | 409 | `IDEMPOTENCY_IN_PROGRESS` | 同键请求仍在处理中 |
+| 404 | `IDEMPOTENCY_NOT_FOUND` | 查询的幂等键不存在、过期或不属于当前用户 |
 
 ## 错误码索引（当前）
 
@@ -305,5 +349,6 @@
 | `INVALID_CUSTOMER` / `INVALID_PART` / `INVALID_SUPPLIER` | 订单或采购引用的主数据不存在或已停用 |
 | `PURCHASE_ALREADY_EXISTS` / `ORDER_NOT_PURCHASABLE` / `ORDER_ITEM_NOT_IN_ORDER` | 采购单重复、订单状态不允许采购、明细跨订单 |
 | `IDEMPOTENCY_KEY_REQUIRED` / `IDEMPOTENCY_KEY_REUSED` / `IDEMPOTENCY_IN_PROGRESS` | 到货缺少幂等键、同键异体、同键处理中 |
+| `IDEMPOTENCY_NOT_FOUND` | 查询的到货幂等键不存在或不可见 |
 | `ARRIVAL_EXCEEDS_PURCHASE` | 累计到货超过采购量 |
 | `INTERNAL_ERROR` | 未预期服务端错误 |

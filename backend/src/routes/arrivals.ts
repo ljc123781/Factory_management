@@ -163,6 +163,100 @@ export const arrivalRoutes: FastifyPluginAsync = async (app) => {
   );
 
   app.get(
+    '/api/v1/arrivals/pending',
+    { preHandler: [requireRole('ADMIN', 'LOGISTICS')] },
+    async () => {
+      const items = await prisma.purchaseItem.findMany({
+        where: {
+          purchaseOrder: { status: { in: ['ORDERED', 'PARTIALLY_ARRIVED'] } },
+        },
+        include: {
+          arrivals: { select: { quantity: true } },
+          purchaseOrder: {
+            select: {
+              id: true,
+              purchaseNo: true,
+              status: true,
+              supplierName: true,
+              order: {
+                select: {
+                  id: true,
+                  orderNo: true,
+                  dueDate: true,
+                  customerName: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+
+      const data = items
+        .map((item) => {
+          const arrivedQuantity = item.arrivals.reduce((sum, row) => sum + row.quantity, 0);
+          return {
+            purchaseItemId: item.id,
+            purchaseOrderId: item.purchaseOrder.id,
+            purchaseNo: item.purchaseOrder.purchaseNo,
+            purchaseStatus: item.purchaseOrder.status,
+            orderId: item.purchaseOrder.order.id,
+            orderNo: item.purchaseOrder.order.orderNo,
+            customerName: item.purchaseOrder.order.customerName,
+            dueDate: item.purchaseOrder.order.dueDate.toISOString(),
+            supplierName: item.purchaseOrder.supplierName,
+            partCode: item.partCode,
+            partName: item.partName,
+            partSpec: item.partSpec,
+            partUnit: item.partUnit,
+            purchaseQuantity: item.quantity,
+            arrivedQuantity,
+            remainingQuantity: item.quantity - arrivedQuantity,
+          };
+        })
+        .filter((item) => item.remainingQuantity > 0);
+
+      return { data };
+    },
+  );
+
+  app.get(
+    '/api/v1/arrivals/by-key/:key',
+    { preHandler: [requireRole('ADMIN', 'LOGISTICS')] },
+    async (request, reply) => {
+      const params = z.object({ key: z.string().min(1).max(200) }).parse(request.params);
+      const actor = session(request).user;
+      const record = await prisma.idempotencyRecord.findUnique({
+        where: { scope_key: { scope: IDEMPOTENCY_SCOPE, key: params.key } },
+      });
+
+      if (
+        !record ||
+        record.expiresAt.getTime() < Date.now() ||
+        (record.actorId && record.actorId !== actor.id && actor.role !== 'ADMIN')
+      ) {
+        throw notFound('没有找到该幂等键对应的到货请求');
+      }
+
+      const body = record.responseBody as { data?: unknown } | null;
+      const payload = {
+        key: record.key,
+        status: record.status,
+        responseStatus: record.responseStatus,
+        resourceId: record.resourceId,
+        arrival: body?.data ?? null,
+        createdAt: record.createdAt.toISOString(),
+        updatedAt: record.updatedAt.toISOString(),
+      };
+
+      if (record.status === 'IN_PROGRESS') {
+        return reply.code(202).send({ data: payload });
+      }
+      return { data: payload };
+    },
+  );
+
+  app.get(
     '/api/v1/purchase-items/:purchaseItemId/arrivals',
     { preHandler: [requireRole('ADMIN', 'LOGISTICS')] },
     async (request) => {
