@@ -7,7 +7,7 @@
 | --- | --- | --- | --- | --- |
 | R01 身份 | M | 已实现（账号/会话/部门/员工模型、登录/登出/me、Cookie 会话、角色/部门守卫与字段投影、登录页与角色入口） | `backend/prisma/schema.prisma`、`backend/src/auth/`、`backend/src/routes/auth.ts`、`frontend/src/auth/`、`frontend/src/pages/LoginPage.tsx` | 真实认证与 401/403、前端角色路由、退出清缓存均可用；演示账号见 README |
 | R02 基础数据 | M | 已实现（五类主数据 API + 管理页面；软停用、唯一冲突、审计、员工部门下拉） | `backend/src/routes/master-data.ts`、`frontend/src/pages/admin/MasterDataPage.tsx`、`frontend/src/pages/admin/master-data/MasterDataPanel.tsx`、`backend/tests/integration/master-data.test.ts` | 管理员可增查改停用客户/供应商/配件/部门/员工；已停用默认过滤且页面只读；无物理删除；A03 的订单快照/采购选择待 T12/T15 补验 |
-| R03 订单 | M | 部分实现（订单/明细模型、快照、并发展示号、整数分；建单/列表/详情/operation-summary API 已通；页面待 T14） | `backend/prisma/schema.prisma`、`backend/src/orders/order-number.ts`、`backend/src/routes/orders.ts`、`backend/tests/integration/orders.test.ts` | 真实 HTTP：单产品 100×12.50=125000 分、非法数量/价格 400 且不落单、并发单号唯一、列表分页稳定；尚未有前端页面与 A04 浏览器证据 |
+| R03 订单 | M | 已实现（模型/快照/并发展示号/整数分；建单/列表/详情/operation-summary API；建单/列表/详情页面与 A04 证据） | `backend/prisma/schema.prisma`、`backend/src/orders/order-number.ts`、`backend/src/routes/orders.ts`、`frontend/src/pages/admin/OrdersPage.tsx`、`frontend/src/pages/admin/OrderCreatePage.tsx`、`frontend/src/pages/admin/OrderDetailPage.tsx` | 真实 HTTP 117 项全量通过；浏览器 100×12.50 预览/提交均 1250.00，刷新与独立 API 会话一致；采购/生产累计待后续任务 |
 | R04 采购 | M | 未实现 | — | T15 |
 | R05 到货 | M | 未实现 | — | T16–T17 |
 | R06 电镀 | M | 未实现（页面须标不适用） | — | T22/T23 标注 |

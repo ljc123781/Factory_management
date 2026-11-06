@@ -1,0 +1,57 @@
+export type OrderStatus =
+  | 'PENDING_PURCHASE'
+  | 'PURCHASING'
+  | 'IN_PRODUCTION'
+  | 'PENDING_QC'
+  | 'QC_DONE'
+  | 'PACKING'
+  | 'SHIPPING'
+  | 'COMPLETED';
+
+export interface OrderSummary {
+  id: string;
+  orderNo: string;
+  customerName: string;
+  dueDate: string;
+  status: OrderStatus;
+  itemCount: number;
+  totalAmountCents: number;
+  createdAt: string;
+}
+
+export interface OrderItem {
+  id: string;
+  partId: string;
+  productCode: string;
+  productName: string;
+  productSpec: string;
+  quantity: number;
+  unitPriceCents: number;
+  lineAmountCents: number;
+}
+
+export interface OrderDetail {
+  id: string;
+  orderNo: string;
+  customer: {
+    id: string;
+    code: string;
+    name: string;
+    contactName: string | null;
+    phone: string | null;
+  };
+  dueDate: string;
+  status: OrderStatus;
+  remark: string | null;
+  createdById: string;
+  createdBy?: { id: string; name: string; email: string };
+  createdAt: string;
+  updatedAt: string;
+  totalAmountCents: number;
+  items: OrderItem[];
+}
+
+export interface OrderListResponse {
+  data: OrderSummary[];
+  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+}

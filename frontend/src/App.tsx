@@ -7,6 +7,8 @@ import ExceptionsPage from './pages/admin/ExceptionsPage';
 import InventoryPage from './pages/admin/InventoryPage';
 import MasterDataPage from './pages/admin/MasterDataPage';
 import NotificationsPage from './pages/admin/NotificationsPage';
+import OrderCreatePage from './pages/admin/OrderCreatePage';
+import OrderDetailPage from './pages/admin/OrderDetailPage';
 import OrdersPage from './pages/admin/OrdersPage';
 import LoginPage from './pages/LoginPage';
 import LogisticsPage from './pages/tablet/LogisticsPage';
@@ -32,6 +34,8 @@ export default function App() {
         >
           <Route index element={<DashboardPage />} />
           <Route path="orders" element={<OrdersPage />} />
+          <Route path="orders/new" element={<OrderCreatePage />} />
+          <Route path="orders/:id" element={<OrderDetailPage />} />
           <Route path="master-data" element={<MasterDataPage />} />
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
