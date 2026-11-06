@@ -200,7 +200,7 @@
 
 ### GET /api/v1/orders/:id/operation-summary
 
-返回订单状态、逐明细 `{ itemId, ordered, purchased, arrived, produced, passed, packed, shipped }` 与 `allowedActions`。当前仅订单模块落地，采购/生产等累计值暂为 0；`PENDING_PURCHASE` 返回 `["CREATE_PURCHASE"]`，响应形状在后续阶段保持稳定。
+返回订单状态、逐明细 `{ itemId, ordered, purchased, arrived, produced, passed, packed, shipped }` 与 `allowedActions`。`purchased` 已按采购单累计，其余模块累计值暂为 0；`PENDING_PURCHASE` 返回 `["CREATE_PURCHASE"]`，`PURCHASING` 返回 `[]`，响应形状在后续阶段保持稳定。
 
 ### 订单错误码
 
@@ -211,6 +211,49 @@
 | 400 | `INVALID_PART` | 产品不存在或已停用 |
 | 403 | `FORBIDDEN` | 非管理员 |
 | 404 | `NOT_FOUND` | 订单不存在 |
+
+## 采购单（R04，M 版一单一采购）
+
+所有接口仅管理员可访问；匿名 401，其他角色 403。下单成功后订单从 `PENDING_PURCHASE` 进入 `PURCHASING`。
+
+### POST /api/v1/orders/:orderId/purchase-orders
+
+```json
+{
+  "supplierId": "uuid",
+  "remark": "可选，最多 500 字",
+  "items": [
+    { "orderItemId": "uuid", "partId": "uuid", "quantity": 100, "unitPriceCents": 252 }
+  ]
+}
+```
+
+- `items` 当前必须且只能有 1 条；采购数量与单价均为正整数/非负整数分。
+- `orderItemId` 必须属于路径中的订单，否则 `400 ORDER_ITEM_NOT_IN_ORDER`，事务回滚且不留下采购子项。
+- 订单已有采购单时 `409 PURCHASE_ALREADY_EXISTS`；每张订单最多一张采购单（数据库 `orderId` 唯一）。
+- 供应商或采购配件不存在/已停用时 `400 INVALID_SUPPLIER` / `INVALID_PART`。
+- 成功 201，返回采购单号（`PO-YYYYMMDD-0001`）、供应商快照、配件快照、明细与 `totalAmountCents`；同一事务写 `purchase.create` 审计。
+
+### GET /api/v1/orders/:orderId/purchase-orders
+
+返回该订单的采购单数组 `{ data: [...] }`；无采购时 `{ "data": [] }`。订单不存在 404。
+
+### GET /api/v1/purchase-orders/:id
+
+返回采购单、关联订单摘要、供应商快照、明细快照与 `totalAmountCents`；不存在 404。
+
+### 采购错误码
+
+| 状态 | code | 场景 |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | 明细数量/金额/备注等不合法 |
+| 400 | `INVALID_SUPPLIER` | 供应商不存在或已停用 |
+| 400 | `INVALID_PART` | 采购配件不存在或已停用 |
+| 400 | `ORDER_ITEM_NOT_IN_ORDER` | 明细不属于该订单 |
+| 403 | `FORBIDDEN` | 非管理员 |
+| 404 | `NOT_FOUND` | 订单或采购单不存在 |
+| 409 | `PURCHASE_ALREADY_EXISTS` | 订单已有采购单 |
+| 409 | `ORDER_NOT_PURCHASABLE` | 订单当前状态不允许采购 |
 
 ## 错误码索引（当前）
 
@@ -226,5 +269,6 @@
 | `DUPLICATE_*` | 主数据唯一约束冲突 |
 | `MASTER_DATA_INACTIVE` | 对已停用主数据执行修改 |
 | `INVALID_DEPARTMENT` / `DEPARTMENT_IN_USE` | 员工部门无效 / 部门仍被引用 |
-| `INVALID_CUSTOMER` / `INVALID_PART` | 订单引用的客户/产品不存在或已停用 |
+| `INVALID_CUSTOMER` / `INVALID_PART` / `INVALID_SUPPLIER` | 订单或采购引用的主数据不存在或已停用 |
+| `PURCHASE_ALREADY_EXISTS` / `ORDER_NOT_PURCHASABLE` / `ORDER_ITEM_NOT_IN_ORDER` | 采购单重复、订单状态不允许采购、明细跨订单 |
 | `INTERNAL_ERROR` | 未预期服务端错误 |

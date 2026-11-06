@@ -22,7 +22,7 @@
 | T12 | 订单/明细模型、单号、快照、整数分 | R03 | 已完成 |
 | T13 | 建单/列表/详情/operation-summary | R03/R16 | 已完成 |
 | T14 | 建单与列表页面 + A04 | R03 | 已完成 |
-| T15 | 采购单 API/页面 + A06 | R04 | 未开始 |
+| T15 | 采购单 API/页面 + A06 | R04 | 已完成 |
 | T16 | 到货 + 幂等 + 累计守卫 | R05/R25 | 未开始 |
 | T17 | 到货页面 + 未知结果重试 + A07 | R05/R24 | 未开始 |
 | T18 | 生产下发/反馈 + A10 | R07 | 未开始 |
@@ -95,6 +95,26 @@
 - [x] 提交后详情显示客户/产品快照，刷新、独立 Cookie 会话 API 与第二浏览器均读回一致。
 - [x] 非法数量/价格由 API 拒绝且不落单（T13 集成测试覆盖）。
 
+## 最近完成 T15：采购单与 A06
+
+- [x] `PurchaseOrder`：`purchaseNo`、`orderId @unique`（一单一采购）、供应商编码/名称/联系人/电话快照、状态、创建人
+- [x] `PurchaseItem`：`orderItemId`、采购配件与编码/名称/规格/单位快照、正整数数量、整数分单价
+- [x] 迁移 `20261106140234_t15_purchases` 与 CHECK `20261106141000_t15_purchase_checks` 已应用 dev/test
+- [x] `POST/GET /api/v1/orders/:orderId/purchase-orders`、`GET /api/v1/purchase-orders/:id`，管理员专属
+- [x] 手选有效供应商与配件；跨订单 `orderItemId` 返回 400 `ORDER_ITEM_NOT_IN_ORDER` 且事务无残留
+- [x] 采购成功订单转 `PURCHASING`，operation-summary 的 `purchased` 来自采购单
+- [x] 前端 `/admin/orders/:orderId/purchase/new`、`/admin/purchase-orders/:id`；订单详情展示采购单链接
+- [x] 10 项采购集成测试；全量测试与 typecheck 通过
+- [x] 生产预览 + 无头 Edge 16 项通过：登录、未采购、手选供应商/配件、¥252.00 预览、提交、单号、订单关联、供应商/配件快照、刷新、基础数据改名后快照不变、跨订单拒绝且无残留、重复采购阻止
+- [x] 截图 `T15-purchase-create.png`、`T15-purchase-detail.png`、`T15-order-with-purchase.png`
+- [x] `tests/reports/T15-purchase.md`、`docs/api-contract.md` 采购章节、`docs/data-dictionary.md` 采购表
+
+验收标准：
+- [x] 手选供应商/配件建采购单，采购成本 100 × ¥2.52 = ¥252.00，订单关联正确。
+- [x] 混入另一订单 itemId 返回 400，采购单与子项均未创建。
+- [x] 修改供应商/配件名称后，旧采购单仍显示建单快照。
+- [x] 同一订单重复建采购单被拒绝（前端阻止 + 后端 409）。
+
 
 
 - [x] `/admin/master-data` 五个 Tab：客户、供应商、配件、部门、员工
@@ -112,7 +132,7 @@
 - [x] 停用供应商后默认列表隐藏，勾选“显示已停用”后重新出现。
 - [x] 有员工或账号的部门不能停用，页面显示后端 409 原因。
 - [x] 员工创建时必须选择在职部门，下拉不出现已停用部门。
-- [ ] A03 的“旧订单仍显示客户名称快照”“新建采购选不到已停用供应商”待 T12/T15 订单与采购落地后补验。
+- [x] A03 的“旧订单仍显示客户名称快照”“新建采购选不到已停用供应商”已在 T14/T15 覆盖：订单详情读回快照、采购供应商下拉只列在职。
 
 ## 已完成 T10：主数据 API
 

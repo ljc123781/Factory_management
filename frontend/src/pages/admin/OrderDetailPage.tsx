@@ -7,12 +7,18 @@ import { api } from '../../lib/api';
 import { formatYuan } from '../../lib/money';
 import { OrderStatusTag, formatBusinessDate, formatBusinessDateTime } from './orders/shared';
 import type { OrderDetail, OrderItem } from './orders/types';
+import type { PurchaseOrder } from './purchases/types';
 
 export default function OrderDetailPage() {
   const { id = '' } = useParams();
   const query = useQuery({
     queryKey: ['order', id],
     queryFn: () => api.get<{ data: OrderDetail }>(`/orders/${id}`),
+    enabled: Boolean(id),
+  });
+  const purchases = useQuery({
+    queryKey: ['purchases', id],
+    queryFn: () => api.get<{ data: PurchaseOrder[] }>(`/orders/${id}/purchase-orders`),
     enabled: Boolean(id),
   });
 
@@ -88,6 +94,36 @@ export default function OrderDetailPage() {
                 { key: 'remark', label: '备注', children: order.remark ?? '—' },
               ]}
             />
+
+            <Divider titlePlacement="start">采购</Divider>
+            {purchases.isLoading ? (
+              <Typography.Text type="secondary">加载采购信息…</Typography.Text>
+            ) : purchases.error ? (
+              <Space>
+                <Typography.Text type="danger">采购信息加载失败</Typography.Text>
+                <Button size="small" onClick={() => void purchases.refetch()}>
+                  重试
+                </Button>
+              </Space>
+            ) : purchases.data?.data[0] ? (
+              <Space wrap>
+                <Typography.Text>采购单：</Typography.Text>
+                <Link to={`/admin/purchase-orders/${purchases.data.data[0].id}`}>
+                  {purchases.data.data[0].purchaseNo}
+                </Link>
+                <Typography.Text type="secondary">
+                  {purchases.data.data[0].supplier.name} ·{' '}
+                  {formatYuan(purchases.data.data[0].totalAmountCents)}
+                </Typography.Text>
+              </Space>
+            ) : (
+              <Space>
+                <Typography.Text type="secondary">尚未创建采购单。</Typography.Text>
+                <Link to={`/admin/orders/${order.id}/purchase/new`}>
+                  <Button type="primary">新建采购单</Button>
+                </Link>
+              </Space>
+            )}
 
             <Divider titlePlacement="start">产品明细</Divider>
             <Table<OrderItem>

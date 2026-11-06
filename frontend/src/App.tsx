@@ -10,6 +10,8 @@ import NotificationsPage from './pages/admin/NotificationsPage';
 import OrderCreatePage from './pages/admin/OrderCreatePage';
 import OrderDetailPage from './pages/admin/OrderDetailPage';
 import OrdersPage from './pages/admin/OrdersPage';
+import PurchaseCreatePage from './pages/admin/PurchaseCreatePage';
+import PurchaseDetailPage from './pages/admin/PurchaseDetailPage';
 import LoginPage from './pages/LoginPage';
 import LogisticsPage from './pages/tablet/LogisticsPage';
 import PackingPage from './pages/tablet/PackingPage';
@@ -36,6 +38,8 @@ export default function App() {
           <Route path="orders" element={<OrdersPage />} />
           <Route path="orders/new" element={<OrderCreatePage />} />
           <Route path="orders/:id" element={<OrderDetailPage />} />
+          <Route path="orders/:orderId/purchase/new" element={<PurchaseCreatePage />} />
+          <Route path="purchase-orders/:id" element={<PurchaseDetailPage />} />
           <Route path="master-data" element={<MasterDataPage />} />
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="notifications" element={<NotificationsPage />} />

@@ -250,15 +250,32 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [requireRole('ADMIN')] },
     async (request) => {
       const params = z.object({ id: uuidSchema }).parse(request.params);
-      const order = await prisma.order.findUnique({ where: { id: params.id }, include: orderInclude });
+      const order = await prisma.order.findUnique({
+        where: { id: params.id },
+        include: {
+          items: true,
+          purchaseOrders: { include: { items: true } },
+        },
+      });
       if (!order) throw notFound('订单不存在');
 
-      // Prototype: only the order module exists. Purchase/production aggregates
-      // are added when those tables land; the response shape stays stable.
+      const purchasedByItem = new Map<string, number>();
+      for (const purchase of order.purchaseOrders) {
+        for (const item of purchase.items) {
+          purchasedByItem.set(
+            item.orderItemId,
+            (purchasedByItem.get(item.orderItemId) ?? 0) + item.quantity,
+          );
+        }
+      }
+
+      // Prototype: only the order and purchase modules exist. Production and
+      // downstream aggregates are added when those tables land; the response
+      // shape stays stable.
       const perItem = order.items.map((item) => ({
         itemId: item.id,
         ordered: item.quantity,
-        purchased: 0,
+        purchased: purchasedByItem.get(item.id) ?? 0,
         arrived: 0,
         produced: 0,
         passed: 0,

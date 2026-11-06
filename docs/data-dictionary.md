@@ -154,6 +154,45 @@
 
 状态只由业务动作推动，不提供通用 `PATCH status`；每次动作仍需按数量闸门和角色重新校验。M 阶段不实现 `PARTIAL_ARRIVED` 等 F 分支。
 
+## 采购
+
+### PurchaseOrder（采购单）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `purchaseNo` | text | 唯一展示号，`PO-YYYYMMDD-0001`，按北京自然日生成 |
+| `orderId` | text | 外键 → Order，**唯一**；数据库保证一单一采购 |
+| `supplierId` | text | 外键 → Supplier，`onDelete: Restrict` |
+| `supplierCode` / `supplierName` | text | 建单时供应商快照 |
+| `supplierContact` / `supplierPhone` | text? | 联系人/电话快照 |
+| `status` | enum | `ORDERED`（已下单）/ `PARTIALLY_ARRIVED` / `ARRIVED`，M 阶段只产生 `ORDERED` |
+| `remark` | text? | 备注 |
+| `createdById` | text | 外键 → AdminUser，`onDelete: Restrict` |
+| `createdAt` / `updatedAt` | timestamp | 审计时间 |
+
+索引：`(supplierId, createdAt)`、`(createdAt, id)`。
+
+### PurchaseItem（采购明细）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键 |
+| `purchaseOrderId` | text | 外键 → PurchaseOrder，`onDelete: Cascade` |
+| `orderItemId` | text | 外键 → OrderItem，`onDelete: Restrict`；建单时校验属于同一订单 |
+| `partId` | text | 外键 → Part，`onDelete: Restrict`；采购配件 |
+| `partCode` / `partName` / `partSpec` | text | 建单时配件快照 |
+| `partUnit` | text? | 单位快照 |
+| `quantity` | integer | `CHECK quantity > 0` |
+| `unitPriceCents` | integer | `CHECK unitPriceCents >= 0`，整数分 |
+| `createdAt` | timestamp | 创建时间 |
+
+索引：`(purchaseOrderId)`、`(orderItemId)`、`(partId)`。采购总额由明细 `quantity * unitPriceCents` 求和，不改写订单金额。
+
+### 采购状态
+
+`ORDERED → PARTIALLY_ARRIVED → ARRIVED`。M 阶段到货流程未实现，采购单停留在 `ORDERED`；到货登记属后续阶段。
+
 ### AuditLog（审计）
 
 | 字段 | 类型 | 说明 |
@@ -179,3 +218,5 @@
 | `20261105152000_t10_master_data` | 客户、供应商、配件；部门/员工软停用字段与唯一约束 |
 | `20261106042406_t12_orders` | 订单、订单明细、展示号计数器 |
 | `20261106042500_t12_order_checks` | 明细数量 > 0、单价分 >= 0 的 CHECK 约束 |
+| `20261106140234_t15_purchases` | 采购单、采购明细、状态枚举 |
+| `20261106141000_t15_purchase_checks` | 采购数量 > 0、采购单价分 >= 0 的 CHECK 约束 |

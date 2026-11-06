@@ -42,6 +42,12 @@ enum OrderStatus {
   COMPLETED
 }
 
+enum PurchaseStatus {
+  ORDERED
+  PARTIALLY_ARRIVED
+  ARRIVED
+}
+
 /// A department is the unit used for object-level authorization (a production
 /// user may only act on tasks of their own department). Categories mirror the
 /// four site roles; ADMIN has no department.
@@ -116,6 +122,8 @@ model Supplier {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  purchaseOrders PurchaseOrder[]
+
   @@index([active, deletedAt])
   @@index([name])
 }
@@ -133,7 +141,8 @@ model Part {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  orderItems OrderItem[]
+  orderItems    OrderItem[]
+  purchaseItems PurchaseItem[]
 
   @@unique([name, spec])
   @@index([active, deletedAt])
@@ -162,6 +171,8 @@ model Order {
   createdBy AdminUser   @relation(fields: [createdById], references: [id], onDelete: Restrict)
   items     OrderItem[]
 
+  purchaseOrders PurchaseOrder[]
+
   @@index([status, createdAt])
   @@index([customerId, createdAt])
   @@index([dueDate])
@@ -184,7 +195,59 @@ model OrderItem {
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
   part  Part  @relation(fields: [partId], references: [id], onDelete: Restrict)
 
+  purchaseItems PurchaseItem[]
+
   @@index([orderId])
+  @@index([partId])
+}
+
+/// M version: exactly one purchase order per business order, with one line.
+/// Supplier and part fields are snapshots; a later master-data rename or price
+/// change must not rewrite the historical purchase. The unique `orderId` is the
+/// database-level guarantee that retries cannot create a second purchase.
+model PurchaseOrder {
+  id                String         @id @default(uuid())
+  purchaseNo        String         @unique
+  orderId           String         @unique
+  supplierId        String
+  supplierCode      String
+  supplierName      String
+  supplierContact   String?
+  supplierPhone     String?
+  status            PurchaseStatus @default(ORDERED)
+  remark            String?
+  createdById       String
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  order     Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  supplier  Supplier       @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy AdminUser      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items     PurchaseItem[]
+
+  @@index([supplierId, createdAt])
+  @@index([createdAt, id])
+}
+
+model PurchaseItem {
+  id              String   @id @default(uuid())
+  purchaseOrderId String
+  orderItemId     String
+  partId          String
+  partCode        String
+  partName        String
+  partSpec        String
+  partUnit        String?
+  quantity        Int
+  unitPriceCents  Int
+  createdAt       DateTime @default(now())
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  orderItem     OrderItem     @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  part          Part          @relation(fields: [partId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseOrderId])
+  @@index([orderItemId])
   @@index([partId])
 }
 
@@ -214,6 +277,8 @@ model AdminUser {
   department Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   sessions   Session[]
   orders     Order[]
+
+  purchaseOrders PurchaseOrder[]
 
   @@index([role, active])
   @@index([departmentId])
