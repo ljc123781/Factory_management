@@ -251,7 +251,7 @@ describe('purchase read APIs', () => {
       purchased: 100,
       arrived: 0,
     });
-    expect(summary.allowedActions).toEqual([]);
+    expect(summary.allowedActions).toEqual(['RECEIVE_PURCHASE']);
   });
 
   it('returns 404 for an unknown purchase order', async () => {

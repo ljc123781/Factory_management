@@ -254,18 +254,23 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         where: { id: params.id },
         include: {
           items: true,
-          purchaseOrders: { include: { items: true } },
+          purchaseOrders: {
+            include: { items: { include: { arrivals: { select: { quantity: true } } } } },
+          },
         },
       });
       if (!order) throw notFound('订单不存在');
 
       const purchasedByItem = new Map<string, number>();
+      const arrivedByItem = new Map<string, number>();
       for (const purchase of order.purchaseOrders) {
         for (const item of purchase.items) {
           purchasedByItem.set(
             item.orderItemId,
             (purchasedByItem.get(item.orderItemId) ?? 0) + item.quantity,
           );
+          const arrived = item.arrivals.reduce((sum, arrival) => sum + arrival.quantity, 0);
+          arrivedByItem.set(item.orderItemId, (arrivedByItem.get(item.orderItemId) ?? 0) + arrived);
         }
       }
 
@@ -276,13 +281,20 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         itemId: item.id,
         ordered: item.quantity,
         purchased: purchasedByItem.get(item.id) ?? 0,
-        arrived: 0,
+        arrived: arrivedByItem.get(item.id) ?? 0,
         produced: 0,
         passed: 0,
         packed: 0,
         shipped: 0,
       }));
-      const allowedActions = order.status === 'PENDING_PURCHASE' ? ['CREATE_PURCHASE'] : [];
+      const purchasedTotal = [...purchasedByItem.values()].reduce((sum, value) => sum + value, 0);
+      const arrivedTotal = [...arrivedByItem.values()].reduce((sum, value) => sum + value, 0);
+      const allowedActions =
+        order.status === 'PENDING_PURCHASE'
+          ? ['CREATE_PURCHASE']
+          : order.status === 'PURCHASING' && purchasedTotal > arrivedTotal
+            ? ['RECEIVE_PURCHASE']
+            : [];
 
       return {
         data: {

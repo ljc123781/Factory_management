@@ -1,0 +1,197 @@
+{
+  "runAt": "2026-11-06T14:32:40.078Z",
+  "orderNo": "ORD-20261106-0005",
+  "purchaseNo": "PO-20261106-0002",
+  "purchaseItemId": "2760fd9b-400c-45e6-a419-8c3391d47e2b",
+  "key": "A07-K-559380",
+  "first": {
+    "status": 201,
+    "replayed": null,
+    "body": {
+      "data": {
+        "id": "3e8d638c-0903-417d-9538-97263802d879",
+        "purchaseItemId": "2760fd9b-400c-45e6-a419-8c3391d47e2b",
+        "purchaseOrderId": "49bdeadd-4730-4efa-830b-0612f8687316",
+        "purchaseNo": "PO-20261106-0002",
+        "orderId": "5325a80b-1ae4-4d4a-ae9b-8a40bc871def",
+        "orderNo": "ORD-20261106-0005",
+        "quantity": 100,
+        "arrivedAt": "2026-11-06T14:32:40.023Z",
+        "remark": null,
+        "createdAt": "2026-11-06T14:32:40.024Z",
+        "createdBy": {
+          "id": "24a84ac6-b573-41b9-9aeb-040940ba7b0f",
+          "name": "物流专员",
+          "email": "logistics@factory.local"
+        },
+        "purchaseQuantity": 100,
+        "cumulativeArrived": 100,
+        "remainingQuantity": 0,
+        "purchaseStatus": "ARRIVED"
+      }
+    }
+  },
+  "retry1": {
+    "status": 201,
+    "replayed": "true",
+    "body": {
+      "data": {
+        "id": "3e8d638c-0903-417d-9538-97263802d879",
+        "remark": null,
+        "orderId": "5325a80b-1ae4-4d4a-ae9b-8a40bc871def",
+        "orderNo": "ORD-20261106-0005",
+        "quantity": 100,
+        "arrivedAt": "2026-11-06T14:32:40.023Z",
+        "createdAt": "2026-11-06T14:32:40.024Z",
+        "createdBy": {
+          "id": "24a84ac6-b573-41b9-9aeb-040940ba7b0f",
+          "name": "物流专员",
+          "email": "logistics@factory.local"
+        },
+        "purchaseNo": "PO-20261106-0002",
+        "purchaseItemId": "2760fd9b-400c-45e6-a419-8c3391d47e2b",
+        "purchaseStatus": "ARRIVED",
+        "purchaseOrderId": "49bdeadd-4730-4efa-830b-0612f8687316",
+        "purchaseQuantity": 100,
+        "cumulativeArrived": 100,
+        "remainingQuantity": 0
+      }
+    }
+  },
+  "retry2": {
+    "status": 201,
+    "replayed": "true",
+    "body": {
+      "data": {
+        "id": "3e8d638c-0903-417d-9538-97263802d879",
+        "remark": null,
+        "orderId": "5325a80b-1ae4-4d4a-ae9b-8a40bc871def",
+        "orderNo": "ORD-20261106-0005",
+        "quantity": 100,
+        "arrivedAt": "2026-11-06T14:32:40.023Z",
+        "createdAt": "2026-11-06T14:32:40.024Z",
+        "createdBy": {
+          "id": "24a84ac6-b573-41b9-9aeb-040940ba7b0f",
+          "name": "物流专员",
+          "email": "logistics@factory.local"
+        },
+        "purchaseNo": "PO-20261106-0002",
+        "purchaseItemId": "2760fd9b-400c-45e6-a419-8c3391d47e2b",
+        "purchaseStatus": "ARRIVED",
+        "purchaseOrderId": "49bdeadd-4730-4efa-830b-0612f8687316",
+        "purchaseQuantity": 100,
+        "cumulativeArrived": 100,
+        "remainingQuantity": 0
+      }
+    }
+  },
+  "forbidden": {
+    "status": 403,
+    "replayed": null,
+    "body": {
+      "error": {
+        "code": "FORBIDDEN",
+        "message": "没有权限执行此操作"
+      },
+      "requestId": "49af3edf-3ae9-4f39-818e-34c02c1857ed"
+    }
+  },
+  "zero": {
+    "status": 400,
+    "replayed": null,
+    "body": {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "message": "请求参数不合法",
+        "details": [
+          {
+            "path": "quantity",
+            "message": "到货数量必须大于 0"
+          }
+        ]
+      },
+      "requestId": "158d330b-7436-4387-9516-668159f5865b"
+    }
+  },
+  "negative": {
+    "status": 400,
+    "replayed": null,
+    "body": {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "message": "请求参数不合法",
+        "details": [
+          {
+            "path": "quantity",
+            "message": "到货数量必须大于 0"
+          }
+        ]
+      },
+      "requestId": "52980c7f-74d3-4177-a2c9-e350594466f6"
+    }
+  },
+  "history": {
+    "status": 200,
+    "replayed": null,
+    "body": {
+      "data": {
+        "purchaseItemId": "2760fd9b-400c-45e6-a419-8c3391d47e2b",
+        "purchaseOrderId": "49bdeadd-4730-4efa-830b-0612f8687316",
+        "purchaseNo": "PO-20261106-0002",
+        "purchaseQuantity": 100,
+        "arrivedQuantity": 100,
+        "remainingQuantity": 0,
+        "arrivals": [
+          {
+            "id": "3e8d638c-0903-417d-9538-97263802d879",
+            "quantity": 100,
+            "arrivedAt": "2026-11-06T14:32:40.023Z",
+            "remark": null,
+            "createdBy": {
+              "id": "24a84ac6-b573-41b9-9aeb-040940ba7b0f",
+              "name": "物流专员",
+              "email": "logistics@factory.local"
+            },
+            "createdAt": "2026-11-06T14:32:40.024Z"
+          }
+        ]
+      }
+    }
+  },
+  "summary": {
+    "status": 200,
+    "replayed": null,
+    "body": {
+      "data": {
+        "orderId": "5325a80b-1ae4-4d4a-ae9b-8a40bc871def",
+        "status": "PURCHASING",
+        "perItem": [
+          {
+            "itemId": "79a58845-4cc2-4363-af59-5a7e5aaa96b5",
+            "ordered": 100,
+            "purchased": 100,
+            "arrived": 100,
+            "produced": 0,
+            "passed": 0,
+            "packed": 0,
+            "shipped": 0
+          }
+        ],
+        "allowedActions": [],
+        "generatedAt": "2026-11-06T14:32:40.077Z"
+      }
+    }
+  },
+  "assertions": {
+    "first201": true,
+    "retrySameId": true,
+    "retriedFlag": true,
+    "cumulative100": true,
+    "oneRow": true,
+    "proForbidden": true,
+    "zeroRejected": true,
+    "negativeRejected": true,
+    "summaryArrived100": true,
+    "actionCleared": true
+  }
+}

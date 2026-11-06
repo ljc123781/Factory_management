@@ -166,7 +166,7 @@
 | `supplierId` | text | 外键 → Supplier，`onDelete: Restrict` |
 | `supplierCode` / `supplierName` | text | 建单时供应商快照 |
 | `supplierContact` / `supplierPhone` | text? | 联系人/电话快照 |
-| `status` | enum | `ORDERED`（已下单）/ `PARTIALLY_ARRIVED` / `ARRIVED`，M 阶段只产生 `ORDERED` |
+| `status` | enum | `ORDERED`（已下单）/ `PARTIALLY_ARRIVED` / `ARRIVED` |
 | `remark` | text? | 备注 |
 | `createdById` | text | 外键 → AdminUser，`onDelete: Restrict` |
 | `createdAt` / `updatedAt` | timestamp | 审计时间 |
@@ -191,7 +191,21 @@
 
 ### 采购状态
 
-`ORDERED → PARTIALLY_ARRIVED → ARRIVED`。M 阶段到货流程未实现，采购单停留在 `ORDERED`；到货登记属后续阶段。
+`ORDERED → PARTIALLY_ARRIVED → ARRIVED`。每登记一次到货，按该采购明细累计 `SUM(Arrival.quantity)` 推进；到齐后为 `ARRIVED`。订单状态仍由后续生产下发推进，到货不会直接把订单改成 `IN_PRODUCTION`。
+
+### Arrival（到货记录）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `purchaseItemId` | text | 外键 → PurchaseItem，`onDelete: Restrict` |
+| `quantity` | integer | `CHECK quantity > 0` |
+| `arrivedAt` | timestamp | 实际到货时间，默认服务端当前时间 |
+| `remark` | text? | 备注，最多 500 字 |
+| `createdById` | text | 外键 → AdminUser，`onDelete: Restrict` |
+| `createdAt` | timestamp | 落库时间 |
+
+索引：`(purchaseItemId, arrivedAt)`、`(createdById)`。累计到货量由 `SUM(quantity)` 计算，不冗余存储；幂等键与响应快照存放在 `IdempotencyRecord`（scope `purchase-arrival`），因此重试不会重复插行。
 
 ### AuditLog（审计）
 
@@ -220,3 +234,5 @@
 | `20261106042500_t12_order_checks` | 明细数量 > 0、单价分 >= 0 的 CHECK 约束 |
 | `20261106140234_t15_purchases` | 采购单、采购明细、状态枚举 |
 | `20261106141000_t15_purchase_checks` | 采购数量 > 0、采购单价分 >= 0 的 CHECK 约束 |
+| `20261106142708_t16_arrivals` | 到货记录表与索引 |
+| `20261106143000_t16_arrival_checks` | 到货数量 > 0 的 CHECK 约束 |

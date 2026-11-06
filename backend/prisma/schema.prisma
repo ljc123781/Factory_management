@@ -245,10 +245,30 @@ model PurchaseItem {
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   orderItem     OrderItem     @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
   part          Part          @relation(fields: [partId], references: [id], onDelete: Restrict)
+  arrivals      Arrival[]
 
   @@index([purchaseOrderId])
   @@index([orderItemId])
   @@index([partId])
+}
+
+/// One physical arrival against a purchase line. The cumulative SUM over a line
+/// may never exceed the purchased quantity; the row is the evidence used by the
+/// order operation summary. Idempotency is handled one layer above this table.
+model Arrival {
+  id             String   @id @default(uuid())
+  purchaseItemId String
+  quantity       Int
+  arrivedAt      DateTime @default(now())
+  remark         String?
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  purchaseItem PurchaseItem @relation(fields: [purchaseItemId], references: [id], onDelete: Restrict)
+  createdBy    AdminUser    @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([purchaseItemId, arrivedAt])
+  @@index([createdById])
 }
 
 /// Daily number allocator. The single-row counter is incremented with
@@ -279,6 +299,7 @@ model AdminUser {
   orders     Order[]
 
   purchaseOrders PurchaseOrder[]
+  arrivals       Arrival[]
 
   @@index([role, active])
   @@index([departmentId])

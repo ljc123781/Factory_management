@@ -23,7 +23,7 @@
 | T13 | 建单/列表/详情/operation-summary | R03/R16 | 已完成 |
 | T14 | 建单与列表页面 + A04 | R03 | 已完成 |
 | T15 | 采购单 API/页面 + A06 | R04 | 已完成 |
-| T16 | 到货 + 幂等 + 累计守卫 | R05/R25 | 未开始 |
+| T16 | 到货 + 幂等 + 累计守卫 | R05/R25 | 已完成 |
 | T17 | 到货页面 + 未知结果重试 + A07 | R05/R24 | 未开始 |
 | T18 | 生产下发/反馈 + A10 | R07 | 未开始 |
 | T19 | 质检录入 + PASS 决策 + A12 | R09 | 未开始 |
@@ -94,6 +94,26 @@
 - [x] 100 件 × ¥12.50 预览与提交后均为 ¥1,250.00（125000 分）。
 - [x] 提交后详情显示客户/产品快照，刷新、独立 Cookie 会话 API 与第二浏览器均读回一致。
 - [x] 非法数量/价格由 API 拒绝且不落单（T13 集成测试覆盖）。
+
+## 最近完成 T16：到货 API 与幂等
+
+- [x] `Arrival` 模型：`purchaseItemId`、正整数 `quantity`、`arrivedAt`、`remark`、`createdById`、`createdAt`；FK 为 RESTRICT，保留到货历史
+- [x] 迁移 `20261106142708_t16_arrivals` 与 CHECK `20261106143000_t16_arrival_checks` 已应用 dev/test
+- [x] `POST /api/v1/purchase-items/:purchaseItemId/arrivals`：仅物流角色；必须携带 `Idempotency-Key`
+- [x] 累计 `SUM(arrivals.quantity) <= PurchaseItem.quantity`；超量 409 `ARRIVAL_EXCEEDS_PURCHASE`，details 含采购量/已到/本次/剩余
+- [x] 行锁 `SELECT ... FOR UPDATE` 串行化同一采购明细的并发到货；不同键争抢余量时只成功一个
+- [x] 同键同体重放返回原记录与 201，响应头 `Idempotency-Replayed: true`；同键异体 409 `IDEMPOTENCY_KEY_REUSED`
+- [x] 完整到货采购单转 `ARRIVED`，部分到货 `PARTIALLY_ARRIVED`；订单仍为 `PURCHASING`（生产下发在 T18）
+- [x] `GET /api/v1/purchase-items/:purchaseItemId/arrivals`：管理员/物流可查，返回累计与逐条记录
+- [x] 采购详情返回每行 `arrivedQuantity`/`remainingQuantity`；operation-summary 的 `arrived` 来自到货表，未到齐时 `allowedActions=['RECEIVE_PURCHASE']`
+- [x] 12 项到货集成测试（401/403、缺键、全到、重放、异体、并发同键、不同键争抢、超量、部分到货、满量后再到、参数、404、历史），全量 **15 文件 139 项通过**
+- [x] A07 HTTP 证据：`tests/reports/evidence/A07-http.json`，LOG 键 K 到货 100，重试两次同 ID，累计 100，DB 仅 1 行；PRO-A 403，0/-1 400
+- [x] 文档：`tests/reports/T16-arrivals.md`、API 契约、数据字典、feature-status、README
+
+验收标准：
+- [x] 物流登记 100 件后累计 100；同键同体重试不新增记录、累计不翻倍。
+- [x] 无权角色与非法数量被拒绝，且不写业务行。
+- [x] 超量/并发争抢被拒绝，数据库只保留成功的一条（或部分到货的合法累计）。
 
 ## 最近完成 T15：采购单与 A06
 

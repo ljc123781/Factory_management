@@ -200,7 +200,7 @@
 
 ### GET /api/v1/orders/:id/operation-summary
 
-返回订单状态、逐明细 `{ itemId, ordered, purchased, arrived, produced, passed, packed, shipped }` 与 `allowedActions`。`purchased` 已按采购单累计，其余模块累计值暂为 0；`PENDING_PURCHASE` 返回 `["CREATE_PURCHASE"]`，`PURCHASING` 返回 `[]`，响应形状在后续阶段保持稳定。
+返回订单状态、逐明细 `{ itemId, ordered, purchased, arrived, produced, passed, packed, shipped }` 与 `allowedActions`。`purchased` 按采购单累计、`arrived` 按到货记录累计；其余模块累计值暂为 0。`PENDING_PURCHASE` 返回 `["CREATE_PURCHASE"]`，`PURCHASING` 且尚未全部到货时返回 `["RECEIVE_PURCHASE"]`，到齐后返回 `[]`；响应形状在后续阶段保持稳定。
 
 ### 订单错误码
 
@@ -255,6 +255,39 @@
 | 409 | `PURCHASE_ALREADY_EXISTS` | 订单已有采购单 |
 | 409 | `ORDER_NOT_PURCHASABLE` | 订单当前状态不允许采购 |
 
+## 到货（R05，M 版一次有效到货）
+
+仅物流角色可登记；管理员与物流可查询历史。每次写请求必须携带 `Idempotency-Key` 请求头。
+
+### POST /api/v1/purchase-items/:purchaseItemId/arrivals
+
+```json
+{ "quantity": 100, "arrivedAt": "2026-11-06T14:32:40+08:00", "remark": "可选" }
+```
+
+- `quantity` 正整数；`arrivedAt` 可省略（默认服务端当前时间），带时区 ISO 8601。
+- 在事务内对采购明细行 `SELECT ... FOR UPDATE`，再累计 `SUM(arrivals.quantity)`；超过采购量返回 `409 ARRIVAL_EXCEEDS_PURCHASE`，details 含 `purchaseQuantity`、`alreadyArrived`、`requested`、`remaining`。
+- 同键同体重放返回首次响应（201）与相同记录 ID，响应头 `Idempotency-Replayed: true`；同键异体 `409 IDEMPOTENCY_KEY_REUSED`。
+- 缺 `Idempotency-Key` 返回 `400 IDEMPOTENCY_KEY_REQUIRED`。
+- 到齐后采购单转 `ARRIVED`，部分到货为 `PARTIALLY_ARRIVED`；订单仍保持 `PURCHASING`。
+- 成功 201，返回到货行、采购单/订单摘要、`cumulativeArrived`、`remainingQuantity`、`purchaseStatus`；写 `arrival.create` 审计。
+
+### GET /api/v1/purchase-items/:purchaseItemId/arrivals
+
+返回 `{ data: { purchaseItemId, purchaseOrderId, purchaseNo, purchaseQuantity, arrivedQuantity, remainingQuantity, arrivals: [...] } }`；管理员与物流可读，其他角色 403。
+
+### 到货错误码
+
+| 状态 | code | 场景 |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | 数量非正整数、时间格式错误 |
+| 400 | `IDEMPOTENCY_KEY_REQUIRED` | 缺少幂等键 |
+| 403 | `FORBIDDEN` | 非物流角色（查询允许管理员/物流） |
+| 404 | `NOT_FOUND` | 采购明细不存在 |
+| 409 | `ARRIVAL_EXCEEDS_PURCHASE` | 累计到货超过采购量 |
+| 409 | `IDEMPOTENCY_KEY_REUSED` | 同键不同请求体 |
+| 409 | `IDEMPOTENCY_IN_PROGRESS` | 同键请求仍在处理中 |
+
 ## 错误码索引（当前）
 
 | code | 含义 |
@@ -271,4 +304,6 @@
 | `INVALID_DEPARTMENT` / `DEPARTMENT_IN_USE` | 员工部门无效 / 部门仍被引用 |
 | `INVALID_CUSTOMER` / `INVALID_PART` / `INVALID_SUPPLIER` | 订单或采购引用的主数据不存在或已停用 |
 | `PURCHASE_ALREADY_EXISTS` / `ORDER_NOT_PURCHASABLE` / `ORDER_ITEM_NOT_IN_ORDER` | 采购单重复、订单状态不允许采购、明细跨订单 |
+| `IDEMPOTENCY_KEY_REQUIRED` / `IDEMPOTENCY_KEY_REUSED` / `IDEMPOTENCY_IN_PROGRESS` | 到货缺少幂等键、同键异体、同键处理中 |
+| `ARRIVAL_EXCEEDS_PURCHASE` | 累计到货超过采购量 |
 | `INTERNAL_ERROR` | 未预期服务端错误 |

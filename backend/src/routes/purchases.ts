@@ -51,7 +51,10 @@ const purchaseInclude = {
   order: { select: { id: true, orderNo: true, status: true } },
   supplier: { select: { id: true, code: true, name: true } },
   createdBy: { select: { id: true, name: true, email: true } },
-  items: { orderBy: { createdAt: 'asc' as const } },
+  items: {
+    orderBy: { createdAt: 'asc' as const },
+    include: { arrivals: { select: { quantity: true } } },
+  },
 } as const;
 
 type PurchaseWithItems = Prisma.PurchaseOrderGetPayload<{ include: typeof purchaseInclude }>;
@@ -62,18 +65,23 @@ function session(request: FastifyRequest): AuthSession {
 }
 
 function serializePurchase(purchase: PurchaseWithItems) {
-  const items = purchase.items.map((item) => ({
-    id: item.id,
-    orderItemId: item.orderItemId,
-    partId: item.partId,
-    partCode: item.partCode,
-    partName: item.partName,
-    partSpec: item.partSpec,
-    partUnit: item.partUnit,
-    quantity: item.quantity,
-    unitPriceCents: item.unitPriceCents,
-    lineAmountCents: item.quantity * item.unitPriceCents,
-  }));
+  const items = purchase.items.map((item) => {
+    const arrivedQuantity = item.arrivals.reduce((sum, arrival) => sum + arrival.quantity, 0);
+    return {
+      id: item.id,
+      orderItemId: item.orderItemId,
+      partId: item.partId,
+      partCode: item.partCode,
+      partName: item.partName,
+      partSpec: item.partSpec,
+      partUnit: item.partUnit,
+      quantity: item.quantity,
+      unitPriceCents: item.unitPriceCents,
+      lineAmountCents: item.quantity * item.unitPriceCents,
+      arrivedQuantity,
+      remainingQuantity: item.quantity - arrivedQuantity,
+    };
+  });
   return {
     id: purchase.id,
     purchaseNo: purchase.purchaseNo,

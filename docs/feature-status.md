@@ -1,6 +1,6 @@
 # 功能状态表（R01–R27）
 
-版本：v1.8 ｜ 更新：2026-11-06 ｜ 阶段：T01–T15（采购单）
+版本：v1.9 ｜ 更新：2026-11-06 ｜ 阶段：T01–T16（到货 API）
 说明：`未实现` 表示无可运行行为；`部分实现` 表示只有基础设施、尚不满足该条 M 的可观察验收；**不预填“已验收”**。F 全部未选做。
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
@@ -8,8 +8,8 @@
 | R01 身份 | M | 已实现（账号/会话/部门/员工模型、登录/登出/me、Cookie 会话、角色/部门守卫与字段投影、登录页与角色入口） | `backend/prisma/schema.prisma`、`backend/src/auth/`、`backend/src/routes/auth.ts`、`frontend/src/auth/`、`frontend/src/pages/LoginPage.tsx` | 真实认证与 401/403、前端角色路由、退出清缓存均可用；演示账号见 README |
 | R02 基础数据 | M | 已实现（五类主数据 API + 管理页面；软停用、唯一冲突、审计、员工部门下拉） | `backend/src/routes/master-data.ts`、`frontend/src/pages/admin/MasterDataPage.tsx`、`frontend/src/pages/admin/master-data/MasterDataPanel.tsx`、`backend/tests/integration/master-data.test.ts` | 管理员可增查改停用客户/供应商/配件/部门/员工；已停用默认过滤且页面只读；无物理删除；A03 的订单快照/采购选择已在 T14/T15 覆盖 |
 | R03 订单 | M | 已实现（模型/快照/并发展示号/整数分；建单/列表/详情/operation-summary API；建单/列表/详情页面与 A04 证据） | `backend/prisma/schema.prisma`、`backend/src/orders/order-number.ts`、`backend/src/routes/orders.ts`、`frontend/src/pages/admin/OrdersPage.tsx`、`frontend/src/pages/admin/OrderCreatePage.tsx`、`frontend/src/pages/admin/OrderDetailPage.tsx` | 真实 HTTP 127 项全量通过；浏览器 100×12.50 预览/提交均 1250.00，刷新与第二浏览器一致；`purchased` 已接入采购单，生产累计待 T18 |
-| R04 采购 | M | 已实现（一单一采购、手选供应商/配件、价格快照、跨订单明细拒绝、采购页面与 A06 证据） | `backend/prisma/schema.prisma`、`backend/src/purchases/purchase-number.ts`、`backend/src/routes/purchases.ts`、`frontend/src/pages/admin/PurchaseCreatePage.tsx`、`frontend/src/pages/admin/PurchaseDetailPage.tsx` | 采购 100×2.52=252.00；真实 HTTP 10 项；跨订单 itemId 400 且无残留；到货流程未实现，采购单停留在 ORDERED |
-| R05 到货 | M | 未实现 | — | T16–T17 |
+| R04 采购 | M | 已实现（一单一采购、手选供应商/配件、价格快照、跨订单明细拒绝、采购页面与 A06 证据） | `backend/prisma/schema.prisma`、`backend/src/purchases/purchase-number.ts`、`backend/src/routes/purchases.ts`、`frontend/src/pages/admin/PurchaseCreatePage.tsx`、`frontend/src/pages/admin/PurchaseDetailPage.tsx` | 采购 100×2.52=252.00；真实 HTTP 10 项；跨订单 itemId 400 且无残留；到货后采购状态转 PARTIALLY_ARRIVED/ARRIVED |
+| R05 到货 | M | 部分实现（到货 API、累计守卫、幂等重放、物流写/管理员查；到货页面与 A07 未知结果重试待 T17） | `backend/src/routes/arrivals.ts`、`backend/prisma/schema.prisma`、`backend/tests/integration/arrivals.test.ts`、`tests/reports/evidence/A07-http.json` | 100 件到货累计 100；同键同体重试同 ID 且 DB 仅 1 行；超量 409；物流 201、PRO-A 403、0/-1 400；页面与超时未知结果 T17 |
 | R06 电镀 | M | 未实现（页面须标不适用） | — | T22/T23 标注 |
 | R07 生产 | M | 未实现 | — | T18 |
 | R08 单价开关 | M | 部分实现（字段 allowlist 与成本泄露断言；任务级单价开关待 T18） | `backend/src/auth/projection.ts`、`backend/tests/integration/guards.test.ts` | 现场响应无采购价/销售价/利润；逐任务工艺价 T18 |
@@ -29,7 +29,7 @@
 | R22 异常 | M | 未实现 | — | T31 |
 | R23 审计 | M | 未实现 | — | T32 |
 | R24 重试与弱网 | M | 未实现 | — | T17 |
-| R25 可靠性 | M | 部分实现（配置校验、统一错误、幂等执行器、审计、金额工具、真实 HTTP 测试基建） | `backend/src/common/idempotency.ts`、`audit.ts`、`money.ts`、`tests/integration/helper.ts` | 业务事务接入与并发套件待 T24–T25 |
+| R25 可靠性 | M | 部分实现（配置校验、统一错误、幂等执行器、审计、金额工具、真实 HTTP 测试基建；到货写入已接入幂等与行锁） | `backend/src/common/idempotency.ts`、`audit.ts`、`money.ts`、`backend/src/routes/arrivals.ts`、`tests/integration/helper.ts` | 到货同键重放/异体 409/并发单行已验证；其余业务事务与并发套件待 T24–T25 |
 | R26 环境交付 | M | 部分实现（干净安装、真实 DB、迁移已通） | `scripts/install-db.ps1`、`scripts/verify.ps1` | 备份恢复未做（T33）；A33/A34 未执行 |
 | R27 AI 与文档 | M | 部分实现（README/AGENTS/CONSTRAINTS/plan/todo/报告） | 根目录与 `tests/reports/` | PRD、接口/数据/权限/状态文档、完整测试记录未齐（T35） |
 
