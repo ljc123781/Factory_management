@@ -8,6 +8,7 @@ import { prisma } from './common/db.js';
 import { registerErrorHandler } from './common/errors.js';
 import { authRoutes } from './routes/auth.js';
 import { masterDataRoutes } from './routes/master-data.js';
+import { orderRoutes } from './routes/orders.js';
 
 export interface BuildAppOptions {
   logger?: boolean;
@@ -38,6 +39,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   registerErrorHandler(app);
   app.register(authRoutes);
   app.register(masterDataRoutes);
+  app.register(orderRoutes);
 
   app.get('/api/v1/health', async () => ({
     status: 'ok',

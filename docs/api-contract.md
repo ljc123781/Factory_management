@@ -146,6 +146,72 @@
 | 409 | `MASTER_DATA_INACTIVE` | 对已停用数据执行修改 |
 | 409 | `DEPARTMENT_IN_USE` | 部门仍有员工或账号 |
 
+## 订单（R03，M 版单产品）
+
+所有接口仅管理员可访问；匿名 401，其他角色 403。
+
+### POST /api/v1/orders
+
+```json
+{
+  "customerId": "uuid",
+  "dueDate": "2026-12-01",
+  "remark": "可选，最多 500 字",
+  "items": [
+    { "partId": "uuid", "quantity": 100, "unitPriceCents": 1250 }
+  ]
+}
+```
+
+- `items` 当前必须且只能有 1 条（M 版单产品）；数量为正整数，单价为非负整数分。
+- `dueDate` 为北京时间的自然日 `YYYY-MM-DD`，服务端按 Asia/Shanghai 校验真实日期。
+- 客户或产品不存在/已停用时返回 `400 INVALID_CUSTOMER` / `INVALID_PART`。
+- 成功 201，`data` 含 `orderNo`（`ORD-YYYYMMDD-0001`）、客户快照、产品快照、`totalAmountCents` 与明细 `lineAmountCents`；事务内写 `order.create` 审计。
+
+### GET /api/v1/orders
+
+查询参数：`page`（默认 1）、`pageSize`（1–100，默认 20）、`search`（单号/客户编码/客户名称，忽略大小写）、`status`。
+
+响应：
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "orderNo": "ORD-20261106-0001",
+      "customerName": "订单客户",
+      "dueDate": "2026-12-01T00:00:00.000Z",
+      "status": "PENDING_PURCHASE",
+      "itemCount": 1,
+      "totalAmountCents": 125000,
+      "createdAt": "2026-11-06T04:30:00.000Z"
+    }
+  ],
+  "pagination": { "page": 1, "pageSize": 20, "total": 1, "totalPages": 1 }
+}
+```
+
+固定按 `createdAt desc, id desc` 排序；空结果 `data: []`。
+
+### GET /api/v1/orders/:id
+
+返回完整订单、明细与 `createdBy`（姓名/邮箱）；不存在 404 `NOT_FOUND`。
+
+### GET /api/v1/orders/:id/operation-summary
+
+返回订单状态、逐明细 `{ itemId, ordered, purchased, arrived, produced, passed, packed, shipped }` 与 `allowedActions`。当前仅订单模块落地，采购/生产等累计值暂为 0；`PENDING_PURCHASE` 返回 `["CREATE_PURCHASE"]`，响应形状在后续阶段保持稳定。
+
+### 订单错误码
+
+| 状态 | code | 场景 |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | 数量/单价/日期/备注/明细数不合法 |
+| 400 | `INVALID_CUSTOMER` | 客户不存在或已停用 |
+| 400 | `INVALID_PART` | 产品不存在或已停用 |
+| 403 | `FORBIDDEN` | 非管理员 |
+| 404 | `NOT_FOUND` | 订单不存在 |
+
 ## 错误码索引（当前）
 
 | code | 含义 |
@@ -160,4 +226,5 @@
 | `DUPLICATE_*` | 主数据唯一约束冲突 |
 | `MASTER_DATA_INACTIVE` | 对已停用主数据执行修改 |
 | `INVALID_DEPARTMENT` / `DEPARTMENT_IN_USE` | 员工部门无效 / 部门仍被引用 |
+| `INVALID_CUSTOMER` / `INVALID_PART` | 订单引用的客户/产品不存在或已停用 |
 | `INTERNAL_ERROR` | 未预期服务端错误 |
