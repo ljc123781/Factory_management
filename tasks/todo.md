@@ -86,14 +86,14 @@
 - [x] `/admin/orders/:id` 详情：订单号/状态/交期/客户快照/创建人/明细/总额，支持刷新
 - [x] `frontend/src/lib/money.ts` 元转分/分转元；修复 `formatCents` 与 Intl 小数位叠加导致的 `¥1,250.00.00`
 - [x] 生产预览 + 无头 Edge 真实浏览器 10 项通过：管理员登录、选客户/产品、预览 1250.00、提交、快照、单号、列表、刷新、API 读回
+- [x] 独立 Edge 用户目录（无共享 Cookie/缓存）重新登录并读回同一订单，截图 T14-order-readback.png
 - [x] 截图 `tests/reports/evidence/T14-order-create.png`、`T14-order-detail.png`、`T14-order-list.png`
 - [x] `frontend build`（3169 modules）与 typecheck 通过；`tests/reports/T14-order-pages.md`
 
 验收标准：
 - [x] 100 件 × ¥12.50 预览与提交后均为 ¥1,250.00（125000 分）。
-- [x] 提交后详情显示客户/产品快照，刷新与独立 API 会话读回一致。
+- [x] 提交后详情显示客户/产品快照，刷新、独立 Cookie 会话 API 与第二浏览器均读回一致。
 - [x] 非法数量/价格由 API 拒绝且不落单（T13 集成测试覆盖）。
-- [ ] A04 的“换浏览器”未单独开第二个浏览器配置，以刷新 + 独立 Cookie 会话 API 读回替代；后续验收可补。
 
 
 

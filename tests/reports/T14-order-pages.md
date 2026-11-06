@@ -42,13 +42,24 @@
 9. 刷新详情仍为 `¥1,250.00`；
 10. 独立登录会话调用 `GET /api/v1/orders/:id` 读回 `totalAmountCents=125000` 且单号一致。
 
+### 补充：换浏览器读回
+
+随后用**独立的 Edge 用户数据目录**（`.tmp/edge-t14-readback`，CDP 9228，无第一个浏览器的 Cookie/缓存）重新登录并打开同一订单，实测：
+
+- 新浏览器会话登录成功；
+- 直接访问 `/admin/orders/32731b12-a400-4562-af1e-cc98223d91fd` 显示订单 `ORD-20261106-0002`；
+- 总额 `¥1,250.00`，客户快照 `A04客户080681`、产品 `A04产品080681 / 规格A / 100 件` 可见。
+
+证据：`tests/reports/evidence/T14-order-readback.png`。脚本：`.tmp/t14-second-browser.mjs`。
+
 截图：
 
 - `tests/reports/evidence/T14-order-create.png`
 - `tests/reports/evidence/T14-order-detail.png`
 - `tests/reports/evidence/T14-order-list.png`
+- `tests/reports/evidence/T14-order-readback.png`
 
-A04 的“换浏览器”未单独开第二个浏览器配置；以刷新 + 独立 Cookie 会话 API 读回替代，服务端持久化已由第 10 项证明。
+A04 的“刷新/换浏览器读回”两项均已完成。
 
 ## 过程中修复的问题
 
