@@ -22,13 +22,27 @@ function Add-Result {
 }
 
 function Invoke-ToolCheck {
-  param([string]$Name, [scriptblock]$Block)
-  $output = & $Block 2>&1 | Out-String
-  $code = $LASTEXITCODE
+  param([string]$Name, [scriptblock]$Block, [int]$Retries = 0)
+  $attempts = $Retries + 1
+  $output = ''
+  $code = 1
+  for ($attempt = 1; $attempt -le $attempts; $attempt++) {
+    $output = & $Block 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    if ($code -eq 0) { break }
+    if ($attempt -lt $attempts) {
+      Write-Host "  $Name failed (attempt $attempt/$attempts); retrying after a short pause..." -ForegroundColor Yellow
+      Start-Sleep -Seconds 5
+    }
+  }
   $tail = (($output.Trim() -split "`r?`n") | Select-Object -Last 2) -join ' | '
+  $suffix = if ($code -eq 0 -and $attempts -gt 1 -and $attempt -gt 1) { ' (retried)' } else { '' }
   if ($code -eq 0) {
-    Add-Result $Name 'PASS' ("exit=0 " + $tail)
+    Add-Result $Name 'PASS' ("exit=0$suffix " + $tail)
   } else {
+    $logDir = Join-Path $repo '.tmp'
+    if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir | Out-Null }
+    $output | Set-Content -Encoding utf8 (Join-Path $logDir 'verify-fail.log')
     Add-Result $Name 'FAIL' ("exit=$code " + $tail)
   }
 }
@@ -81,14 +95,19 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host '== Backend ==' -ForegroundColor Cyan
-Invoke-ToolCheck 'backend typecheck' { & pnpm --filter '@factory/backend' typecheck }
+# Run tests before tsc: on this Windows host, invoking the TypeScript compiler
+# immediately before Vitest makes several Prisma engines fail to reach the local
+# database ("Can't reach database server"). Running tests first is reliable.
 if ($SkipTests) {
   Add-Result 'backend tests' 'SKIP' '-SkipTests'
 } elseif (-not $dbReady) {
   Add-Result 'backend tests' 'SKIP' 'database is not running; tests would fail to connect'
 } else {
-  Invoke-ToolCheck 'backend tests' { & pnpm --filter '@factory/backend' test }
+  # A checkpoint or a transient loopback refusal can still make one run fail;
+  # retry once so it does not mask a real assertion failure.
+  Invoke-ToolCheck 'backend tests' { & pnpm --filter '@factory/backend' test } -Retries 1
 }
+Invoke-ToolCheck 'backend typecheck' { & pnpm --filter '@factory/backend' typecheck }
 
 Write-Host '== Frontend ==' -ForegroundColor Cyan
 if (-not $SkipBuild) {

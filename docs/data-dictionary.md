@@ -1,6 +1,6 @@
 # 数据字典（身份、主数据、订单与生产）
 
-版本：v0.3（2026-11-07，T18）｜ 对应实现：`backend/prisma/schema.prisma`
+版本：v0.4（2026-11-07，T19）｜ 对应实现：`backend/prisma/schema.prisma`
 范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产。库存等表在后续任务追加。
 
 ## 约定
@@ -248,6 +248,45 @@
 
 `PENDING → IN_PROGRESS → COMPLETED`。首次报工但未满量转 `IN_PROGRESS`，累计达到 `quantity` 转 `COMPLETED`；完工后拒绝继续报工。
 
+## 质检
+
+### Inspection（质检单）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `orderId` | text | 外键 → Order，`onDelete: Restrict` |
+| `productionOrderId` | text | 外键 → ProductionOrder，**唯一**；一个生产任务只能下发一次 |
+| `quantity` | integer | 可检数量，`CHECK quantity > 0`；M 版等于生产任务量 |
+| `passedQuantity` | integer | 已放行数量，`CHECK >= 0 且 <= quantity`；默认 0 |
+| `status` | enum | `PENDING` / `RECORDED` / `PASSED` |
+| `decision` | enum? | `PASS` / `REWORK` / `SCRAP`；M 版只写 PASS |
+| `note` | text? | 备注 |
+| `createdById` | text | 外键 → AdminUser（`InspectionCreatedBy`） |
+| `decidedById` / `decidedAt` | text? / timestamp? | 决策人与时间 |
+| `createdAt` / `updatedAt` | timestamp | 时间戳 |
+
+索引：`(status, createdAt)`、`(orderId, createdAt)`、`(createdById)`。
+
+### InspectionResult（检验结果）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `inspectionId` | text | 外键 → Inspection，**唯一** |
+| `inspectedQuantity` | integer | 检验量，`CHECK > 0` |
+| `qualifiedQuantity` | integer | 合格量，`CHECK >= 0` |
+| `unqualifiedQuantity` | integer | 不合格量，`CHECK >= 0`；M 版必须为 0 |
+| `note` | text? | 备注，最多 500 字 |
+| `recordedById` | text | 外键 → AdminUser（`InspectionRecordedBy`） |
+| `createdAt` | timestamp | 录入时间 |
+
+数据库 CHECK：`qualifiedQuantity + unqualifiedQuantity = inspectedQuantity`；`inspectedQuantity <= Inspection.quantity` 由应用层与状态机保证。索引：`(recordedById)`。
+
+### 质检状态
+
+`PENDING`（待录入）→ `RECORDED`（已录入，待决策）→ `PASSED`（已放行）。录入不增加 `passedQuantity`；只有管理员 PASS 才把合格量写入可包装供给，订单转 `QC_DONE`。重复 PASS 幂等，不重复累加。
+
 ### AuditLog（审计）
 
 | 字段 | 类型 | 说明 |
@@ -279,3 +318,5 @@
 | `20261106143000_t16_arrival_checks` | 到货数量 > 0 的 CHECK 约束 |
 | `20261107050124_t18_production` | 生产任务、生产反馈表与枚举 |
 | `20261107050300_t18_production_checks` | 任务/反馈数量 > 0、工艺单价分 >= 0 的 CHECK 约束 |
+| `20261107053158_t19_inspections` | 质检单、检验结果表与状态/决策枚举 |
+| `20261107053300_t19_inspection_checks` | 质检数量/放行量/合格+不合格恒等式的 CHECK 约束 |

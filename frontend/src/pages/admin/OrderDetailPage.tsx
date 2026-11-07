@@ -28,6 +28,7 @@ import { OrderStatusTag, formatBusinessDate, formatBusinessDateTime } from './or
 import type { OrderDetail, OrderItem } from './orders/types';
 import type { PurchaseOrder } from './purchases/types';
 import type { OrderOperationSummary, ProductionTask } from './production/types';
+import type { Inspection } from './inspections/types';
 
 export default function OrderDetailPage() {
   const { id = '' } = useParams();
@@ -60,6 +61,11 @@ export default function OrderDetailPage() {
   const production = useQuery({
     queryKey: ['production-orders', id],
     queryFn: () => api.get<{ data: ProductionTask[] }>(`/orders/${id}/production-orders`),
+    enabled: Boolean(id),
+  });
+  const inspections = useQuery({
+    queryKey: ['inspections', 'order', id],
+    queryFn: () => api.get<{ data: Inspection[] }>(`/orders/${id}/inspections`),
     enabled: Boolean(id),
   });
   const departments = useQuery({
@@ -97,6 +103,40 @@ export default function OrderDetailPage() {
     },
   });
 
+  const invalidateQuality = () => {
+    void queryClient.invalidateQueries({ queryKey: ['order', id] });
+    void queryClient.invalidateQueries({ queryKey: ['order-summary', id] });
+    void queryClient.invalidateQueries({ queryKey: ['inspections', 'order', id] });
+    void queryClient.invalidateQueries({ queryKey: ['production-orders', id] });
+  };
+
+  const dispatchInspection = useMutation({
+    mutationFn: (task: ProductionTask) =>
+      api.post(`/orders/${id}/inspections`, {
+        productionOrderId: task.id,
+        quantity: task.quantity,
+      }),
+    onSuccess: () => {
+      void message.success('质检任务已下发');
+      invalidateQuality();
+    },
+    onError: (error) => {
+      void message.error(error instanceof ApiError ? error.message : '下发质检失败');
+    },
+  });
+
+  const passInspection = useMutation({
+    mutationFn: (inspectionId: string) =>
+      api.post(`/inspections/${inspectionId}/decision`, { decision: 'PASS' }),
+    onSuccess: () => {
+      void message.success('已放行，合格数量可供包装');
+      invalidateQuality();
+    },
+    onError: (error) => {
+      void message.error(error instanceof ApiError ? error.message : '放行失败');
+    },
+  });
+
   const columns: TableColumnsType<OrderItem> = [
     {
       title: '产品编码',
@@ -131,6 +171,8 @@ export default function OrderDetailPage() {
   }
 
   const order = query.data?.data;
+  const productionTask = production.data?.data[0];
+  const inspection = inspections.data?.data[0];
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -246,6 +288,55 @@ export default function OrderDetailPage() {
               </Space>
             ) : (
               <Typography.Text type="secondary">采购全部到货后可下发生产任务。</Typography.Text>
+            )}
+
+            <Divider titlePlacement="start">质检</Divider>
+            {inspections.isLoading ? (
+              <Typography.Text type="secondary">加载质检信息…</Typography.Text>
+            ) : inspection ? (
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space wrap>
+                  <Tag color={inspection.status === 'PASSED' ? 'green' : inspection.status === 'RECORDED' ? 'gold' : 'blue'}>
+                    {inspection.status === 'PASSED' ? '已放行' : inspection.status === 'RECORDED' ? '待管理员决策' : '待品控录入'}
+                  </Tag>
+                  <Typography.Text>检验量 {inspection.quantity} 件</Typography.Text>
+                  {inspection.result ? (
+                    <Typography.Text type="secondary">
+                      合格 {inspection.result.qualifiedQuantity} · 不合格 {inspection.result.unqualifiedQuantity} · 录入人{' '}
+                      {inspection.result.recordedBy.name}
+                    </Typography.Text>
+                  ) : (
+                    <Typography.Text type="secondary">品控尚未录入检验结果</Typography.Text>
+                  )}
+                  {inspection.status === 'PASSED' ? (
+                    <Typography.Text strong>已放行 {inspection.passedQuantity} 件，可供给包装</Typography.Text>
+                  ) : null}
+                </Space>
+                {inspection.status === 'RECORDED' ? (
+                  <Button
+                    type="primary"
+                    loading={passInspection.isPending}
+                    onClick={() => passInspection.mutate(inspection.id)}
+                  >
+                    管理员确认放行（PASS）
+                  </Button>
+                ) : null}
+              </Space>
+            ) : summary.data?.data.allowedActions.includes('DISPATCH_QC') && productionTask ? (
+              <Space>
+                <Typography.Text type="secondary">
+                  生产已全部完成，可下发质检；仅品控录入后由管理员放行。
+                </Typography.Text>
+                <Button
+                  type="primary"
+                  loading={dispatchInspection.isPending}
+                  onClick={() => dispatchInspection.mutate(productionTask)}
+                >
+                  下发质检
+                </Button>
+              </Space>
+            ) : (
+              <Typography.Text type="secondary">生产任务全部完成后可下发质检。</Typography.Text>
             )}
 
             <Divider titlePlacement="start">产品明细</Divider>

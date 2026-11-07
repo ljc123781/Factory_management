@@ -26,7 +26,7 @@
 | T16 | 到货 + 幂等 + 累计守卫 | R05/R25 | 已完成 |
 | T17 | 到货页面 + 未知结果重试 + A07 | R05/R24 | 已完成 |
 | T18 | 生产下发/反馈 + A10 | R07 | 已完成 |
-| T19 | 质检录入 + PASS 决策 + A12 | R09 | 未开始 |
+| T19 | 质检录入 + PASS 决策 + A12 | R09 | 已完成 |
 | T20 | 包装闸门 + A14 | R10 | 未开始 |
 | T21 | 发货闸门 + A15 | R11 | 未开始 |
 | T22 | 状态机/时间线/动作守卫 + A23 | R16 | 未开始 |
@@ -44,6 +44,28 @@
 | T34 | 干净环境与浏览器闭环 | R26 | 未开始 |
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
+
+## 最近完成 T19：质检录入与管理员放行
+
+- [x] `Inspection`（订单/生产任务唯一、数量、已放行量、状态、决策、操作者）与 `InspectionResult`（检验/合格/不合格）模型
+- [x] 迁移 `20261107053158_t19_inspections` 与 CHECK `20261107053300_t19_inspection_checks`，dev/test 均应用（共 14 条）
+- [x] `POST /api/v1/orders/:orderId/inspections`：管理员下发；生产任务必须完工且反馈累计等于任务量
+- [x] `POST /api/v1/inspections/:id/results`：品控录入；合格+不合格=检验量，保存后 `RECORDED` 但 `passedQuantity` 仍为 0
+- [x] `POST /api/v1/inspections/:id/decision`：管理员仅 PASS；全合格才写放行量并转订单 `QC_DONE`
+- [x] M 版明确拒绝不合格、REWORK、SCRAP；重复下发/重复录入/未录入先决策/重复 PASS 均有确定错误码或幂等结果
+- [x] operation-summary 的 `perItem.passed` 与 `DISPATCH_QC`/`DECIDE_QC` 动作
+- [x] 管理员订单详情“质检”段、下发入口、PASS 按钮；品控 `/tablet/qc` 待检卡片与录入 Modal
+- [x] 11 项质检集成测试；全量 **17 文件 163 项通过**；typecheck、frontend build 通过
+- [x] A12 浏览器 11 项通过：下发→品控录入（先触发数量不等校验）→放行前 `passed=0`→管理员 PASS→`passed=100`、订单 `QC_DONE`→重复 PASS 仍 100
+- [x] 截图 `T19-admin-dispatch.png`、`T19-qc-recorded.png`、`T19-admin-pending-pass.png`、`T19-admin-passed.png`；机器结果 `A12-browser.json`
+- [x] 数据库核对 `1|2|PASSED|100`（结果 1 行、审计 2 行、已放行 100）
+- [x] `tests/reports/A12.md`、`tests/reports/T19-inspections.md`；API 契约、数据字典、feature-status、README
+
+验收标准：
+- [x] 品控录入 100 合格后，未 PASS 前可包装量为 0。
+- [x] 管理员 PASS 后放行 100，可包装量为 100；重复 PASS 不重复增加。
+- [x] 检验量≠合格+不合格、超可检量、不合格>0 均被拒绝且不改变状态。
+- [x] 角色越权（包装/生产/品控决策）返回 403。
 
 ## 最近完成 T12：订单模型与展示号
 

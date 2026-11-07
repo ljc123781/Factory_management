@@ -260,6 +260,14 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           productionOrders: {
             include: { feedbacks: { select: { quantity: true } } },
           },
+          inspections: {
+            select: {
+              id: true,
+              productionOrderId: true,
+              status: true,
+              passedQuantity: true,
+            },
+          },
         },
       });
       if (!order) throw notFound('订单不存在');
@@ -267,6 +275,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       const purchasedByItem = new Map<string, number>();
       const arrivedByItem = new Map<string, number>();
       const producedByItem = new Map<string, number>();
+      const passedByItem = new Map<string, number>();
       for (const purchase of order.purchaseOrders) {
         for (const item of purchase.items) {
           purchasedByItem.set(
@@ -281,6 +290,12 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         const completed = task.feedbacks.reduce((sum, feedback) => sum + feedback.quantity, 0);
         producedByItem.set(task.orderItemId, (producedByItem.get(task.orderItemId) ?? 0) + completed);
       }
+      const taskByOrderItem = new Map(order.productionOrders.map((task) => [task.id, task.orderItemId]));
+      for (const inspection of order.inspections) {
+        const orderItemId = taskByOrderItem.get(inspection.productionOrderId);
+        if (!orderItemId) continue;
+        passedByItem.set(orderItemId, (passedByItem.get(orderItemId) ?? 0) + inspection.passedQuantity);
+      }
 
       // Downstream aggregates are added when those tables land; the response
       // shape stays stable.
@@ -290,7 +305,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         purchased: purchasedByItem.get(item.id) ?? 0,
         arrived: arrivedByItem.get(item.id) ?? 0,
         produced: producedByItem.get(item.id) ?? 0,
-        passed: 0,
+        passed: passedByItem.get(item.id) ?? 0,
         packed: 0,
         shipped: 0,
       }));
@@ -304,6 +319,20 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           allowedActions.push('RECEIVE_PURCHASE');
         } else if (purchasedTotal > 0 && order.productionOrders.length === 0) {
           allowedActions.push('DISPATCH_PRODUCTION');
+        }
+      } else if (order.status === 'IN_PRODUCTION') {
+        const productionComplete =
+          order.productionOrders.length > 0 &&
+          order.productionOrders.every((task) => {
+            const completed = task.feedbacks.reduce((sum, feedback) => sum + feedback.quantity, 0);
+            return task.status === 'COMPLETED' && completed === task.quantity;
+          });
+        if (productionComplete && order.inspections.length === 0) {
+          allowedActions.push('DISPATCH_QC');
+        }
+      } else if (order.status === 'PENDING_QC') {
+        if (order.inspections.some((inspection) => inspection.status === 'RECORDED')) {
+          allowedActions.push('DECIDE_QC');
         }
       }
 

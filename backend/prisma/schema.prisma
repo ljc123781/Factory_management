@@ -57,6 +57,23 @@ enum ProductionStatus {
   COMPLETED
 }
 
+/// Quality inspection batch dispatched by an administrator for one completed
+/// production task. QC records the result; only an administrator decision may
+/// release qualified quantity to packing.
+enum InspectionStatus {
+  PENDING
+  RECORDED
+  PASSED
+}
+
+/// M only accepts PASS with all inspected units qualified. REWORK and SCRAP are
+/// modelled so the API can explicitly reject them instead of silently ignoring.
+enum QualityDecision {
+  PASS
+  REWORK
+  SCRAP
+}
+
 /// A department is the unit used for object-level authorization (a production
 /// user may only act on tasks of their own department). Categories mirror the
 /// four site roles; ADMIN has no department.
@@ -187,6 +204,8 @@ model Order {
   purchaseOrders PurchaseOrder[]
 
   productionOrders ProductionOrder[]
+
+  inspections Inspection[]
 
   @@index([status, createdAt])
   @@index([customerId, createdAt])
@@ -321,6 +340,7 @@ model ProductionOrder {
   sourcePart Part?      @relation("ProductionSourcePart", fields: [sourcePartId], references: [id], onDelete: Restrict)
   createdBy  AdminUser  @relation(fields: [createdById], references: [id], onDelete: Restrict)
   feedbacks  ProductionFeedback[]
+  inspection Inspection?
 
   @@index([status, createdAt])
   @@index([departmentId, status])
@@ -343,6 +363,53 @@ model ProductionFeedback {
 
   @@index([productionOrderId, createdAt])
   @@index([reportedById])
+}
+
+/// One inspection batch per production task (M single batch). The administrator
+/// dispatches the inspectable quantity; QC records quantities; the administrator
+/// decides. passedQuantity is the only quantity packing may consume.
+model Inspection {
+  id                 String            @id @default(uuid())
+  orderId            String
+  productionOrderId  String            @unique
+  quantity           Int
+  passedQuantity     Int               @default(0)
+  status             InspectionStatus  @default(PENDING)
+  decision           QualityDecision?
+  note               String?
+  createdById        String
+  decidedById        String?
+  decidedAt          DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  order           Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  productionOrder ProductionOrder    @relation(fields: [productionOrderId], references: [id], onDelete: Restrict)
+  createdBy       AdminUser          @relation("InspectionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  decidedBy       AdminUser?         @relation("InspectionDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  result          InspectionResult?
+
+  @@index([status, createdAt])
+  @@index([orderId, createdAt])
+  @@index([createdById])
+}
+
+/// QC's recorded measurement for one inspection. Quantities satisfy
+/// inspected = qualified + unqualified; the database CHECK enforces it.
+model InspectionResult {
+  id                  String   @id @default(uuid())
+  inspectionId        String   @unique
+  inspectedQuantity   Int
+  qualifiedQuantity   Int
+  unqualifiedQuantity Int
+  note                String?
+  recordedById        String
+  createdAt           DateTime @default(now())
+
+  inspection Inspection @relation(fields: [inspectionId], references: [id], onDelete: Restrict)
+  recordedBy AdminUser  @relation("InspectionRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([recordedById])
 }
 
 /// Daily number allocator. The single-row counter is incremented with
@@ -377,6 +444,10 @@ model AdminUser {
 
   productionOrders    ProductionOrder[]
   productionFeedbacks ProductionFeedback[]
+
+  inspectionsCreated   Inspection[]        @relation("InspectionCreatedBy")
+  inspectionsDecided   Inspection[]        @relation("InspectionDecidedBy")
+  inspectionResults    InspectionResult[]  @relation("InspectionRecordedBy")
 
   @@index([role, active])
   @@index([departmentId])

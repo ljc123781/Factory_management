@@ -1,0 +1,84 @@
+{
+  "orderNo": "ORD-20261107-0012",
+  "taskId": "e41c6ff8-043f-4d07-ac87-b4078c0e5e20",
+  "inspectionId": "8ce720ef-643a-4151-af3b-2ea9a1e97935",
+  "beforePass": {
+    "itemId": "330bcaf5-c355-4891-9563-990833e95201",
+    "ordered": 100,
+    "purchased": 100,
+    "arrived": 100,
+    "produced": 100,
+    "passed": 0,
+    "packed": 0,
+    "shipped": 0
+  },
+  "afterPass": {
+    "itemId": "330bcaf5-c355-4891-9563-990833e95201",
+    "ordered": 100,
+    "purchased": 100,
+    "arrived": 100,
+    "produced": 100,
+    "passed": 100,
+    "packed": 0,
+    "shipped": 0
+  },
+  "orderStatus": "QC_DONE",
+  "repeatPassStatus": 200,
+  "results": [
+    {
+      "name": "管理员订单详情出现下发质检",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "下发质检后待品控录入",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "品控看到待录入任务",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "数量不等被前端拒绝",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "品控录入 100 合格成功",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "放行前可包装量为 0",
+      "ok": true,
+      "detail": "{\"itemId\":\"330bcaf5-c355-4891-9563-990833e95201\",\"ordered\":100,\"purchased\":100,\"arrived\":100,\"produced\":100,\"passed\":0,\"packed\":0,\"shipped\":0}"
+    },
+    {
+      "name": "管理员看到待决策与放行按钮",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "PASS 后放行 100 件",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "PASS 后可包装量为 100",
+      "ok": true,
+      "detail": "{\"itemId\":\"330bcaf5-c355-4891-9563-990833e95201\",\"ordered\":100,\"purchased\":100,\"arrived\":100,\"produced\":100,\"passed\":100,\"packed\":0,\"shipped\":0}"
+    },
+    {
+      "name": "订单进入 QC_DONE",
+      "ok": true,
+      "detail": "QC_DONE"
+    },
+    {
+      "name": "重复 PASS 仍为 100",
+      "ok": true,
+      "detail": "{\"data\":{\"id\":\"8ce720ef-643a-4151-af3b-2ea9a1e97935\",\"orderId\":\"a5a36a4b-e880-40b3-9817-d856caa9bb5c\",\"orderNo\":\"ORD-20261107-0012\",\"orderStatus\":\"QC_DONE\",\"customerName\":\"A12客户071901\",\"dueDate\":\"2026-12-09T16:00:00.000Z\",\"productionOrderId\":\"e41c6ff8-043f-4d07-ac87-b4078c0e5e20\",\"status\":\"PASSED\",\"decision\":\"PASS\",\"quantity\":100,\"passedQuantity\":100,\"processName\":\"车削\",\"product\":{\"code\":\"PRT-A12-FG-071901\",\"name\":\"A12成品071901\",\"spec\":\"成品规格\"},\"department\":{\"id\":\"d49d20f6-95aa-4b32-bf02-e57fcb682559\",\"code\":\"PROD-A\",\"name\":\"生产一部\"},\"result\":{\"inspectedQuantity\":100,\"qualifiedQuantity\":100,\"unqualifiedQuantity\":0,\"note\":\"\",\"recordedBy\":{\"id\":\"17fcb4de-5260-47d4-9519-3b851e197821\",\"name\":\"品控专员\"},\"createdAt\":\"2026-11-07T05:41:18.359Z\"},\"createdBy\":{\"id\":\"70d86cfd-af70-4201-968a-2a709b4c3116\",\"name\":\"系统管理员\"},\"decidedBy\":{\"id\":\"70d86cfd-af70-4201-968a-2a709b4c3116\",\"name\":\"系统管理员\"},\"decidedAt\":\"2026-11-07T05:41:21.311Z\",\"createdAt\":\"2026-11-07T05:41:14.327Z\",\"updatedAt\":\"2026-11-07T05:41:21.312Z\"},\"replayed\":true}"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v0.3（2026-11-07，T18 生产下发与报工）
+版本：v0.4（2026-11-07，T19 质检录入与放行）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -402,6 +402,68 @@
 | 409 | `PRODUCTION_ALREADY_COMPLETED` | 任务已完成仍继续报工 |
 | 409 | `PRODUCTION_FEEDBACK_EXCEEDS_TASK` | 累计反馈超过任务量 |
 
+## 质检（R09，M 版全合格 + 管理员 PASS）
+
+管理员在生产任务完成后下发质检；品控录入检验结果；只有管理员 PASS 的合格量才进入可包装供给。M 版拒绝不合格、返工与报废。
+
+### POST /api/v1/orders/:orderId/inspections
+
+```json
+{ "productionOrderId": "uuid", "quantity": 100 }
+```
+
+- 仅管理员；订单必须 `IN_PRODUCTION`，生产任务必须 `COMPLETED` 且累计反馈等于任务量。
+- `quantity` 必须等于任务量，否则 `400 INSPECTION_QUANTITY_MISMATCH`；一个任务只能下发一次，重复 `409 INSPECTION_ALREADY_EXISTS`。
+- 成功 201，订单转 `PENDING_QC`，写 `inspection.dispatch` 审计。
+
+### GET /api/v1/orders/:orderId/inspections
+
+仅管理员；返回该订单的质检记录数组 `{ data: [...] }`。
+
+### GET /api/v1/inspections/pending
+
+仅品控；返回 `PENDING` 质检，按创建时间升序，字段含订单号、客户、产品、部门、工艺、待检数量、下发时间。
+
+### GET /api/v1/inspections/:id
+
+管理员或品控；返回质检、`InspectionResult`、订单状态与操作者。
+
+### POST /api/v1/inspections/:id/results
+
+```json
+{ "inspectedQuantity": 100, "qualifiedQuantity": 100, "unqualifiedQuantity": 0, "note": "可选" }
+```
+
+- 仅品控；必须 `PENDING`，且 `qualified + unqualified = inspected`、`inspected <= quantity`，否则 `400 VALIDATION_ERROR`。
+- M 版 `unqualifiedQuantity > 0` 返回 `400 UNQUALIFIED_NOT_SUPPORTED`。
+- 成功 201，写入唯一结果，状态转 `RECORDED`，订单仍 `PENDING_QC`；`passedQuantity` 保持 0。重复录入 `409 INSPECTION_ALREADY_RECORDED`。
+
+### POST /api/v1/inspections/:id/decision
+
+```json
+{ "decision": "PASS", "note": "可选" }
+```
+
+- 仅管理员；必须 `RECORDED`，否则 `409 INSPECTION_NOT_RECORDED`。
+- `REWORK` / `SCRAP` 返回 `400 DECISION_NOT_SUPPORTED`；存在不合格返回 `409 PARTIAL_QUALITY_NOT_SUPPORTED`。
+- `PASS` 写入 `passedQuantity=qualifiedQuantity`、状态 `PASSED`，订单转 `QC_DONE`，写 `inspection.pass` 审计。
+- 重复 PASS 返回 200 同一记录，`passedQuantity` 不再累加。
+
+### 质检错误码
+
+| 状态 | code | 场景 |
+| --- | --- | --- |
+| 400 | `INSPECTION_QUANTITY_MISMATCH` | 下发数量与生产任务量不一致 |
+| 400 | `UNQUALIFIED_NOT_SUPPORTED` | M 版提交不合格数量 |
+| 400 | `DECISION_NOT_SUPPORTED` | M 版选择 REWORK/SCRAP |
+| 403 | `FORBIDDEN` | 非管理员下发/决策，或跨角色录入 |
+| 404 | `NOT_FOUND` | 订单/生产任务/质检不存在 |
+| 409 | `PRODUCTION_NOT_COMPLETED` | 生产任务未完工即下发质检 |
+| 409 | `INSPECTION_ALREADY_EXISTS` | 该生产任务已下发质检 |
+| 409 | `INSPECTION_ALREADY_RECORDED` | 重复录入检验结果 |
+| 409 | `INSPECTION_NOT_RECORDED` | 未录入结果即决策 |
+| 409 | `PARTIAL_QUALITY_NOT_SUPPORTED` | 存在不合格仍尝试 PASS |
+
 ## 错误码索引（当前）
 
 | code | 含义 |
@@ -423,4 +485,7 @@
 | `ARRIVAL_EXCEEDS_PURCHASE` | 累计到货超过采购量 |
 | `PRODUCTION_NOT_READY` / `PRODUCTION_ALREADY_EXISTS` / `PRODUCTION_ALREADY_COMPLETED` | 采购未到齐、重复下发、完工后继续报工 |
 | `PRODUCTION_QUANTITY_MISMATCH` / `PRODUCTION_FEEDBACK_EXCEEDS_TASK` / `INVALID_SOURCE_PART` | 下发数量不符、报工超量、来源配件非法 |
+| `INSPECTION_QUANTITY_MISMATCH` / `UNQUALIFIED_NOT_SUPPORTED` / `DECISION_NOT_SUPPORTED` | 质检数量不符、M 版拒绝不合格、拒绝返工/报废 |
+| `INSPECTION_ALREADY_EXISTS` / `INSPECTION_ALREADY_RECORDED` / `INSPECTION_NOT_RECORDED` | 重复下发、重复录入、未录入就决策 |
+| `PARTIAL_QUALITY_NOT_SUPPORTED` | 存在不合格仍尝试 PASS |
 | `INTERNAL_ERROR` | 未预期服务端错误 |
