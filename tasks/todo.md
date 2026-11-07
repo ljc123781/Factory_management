@@ -25,7 +25,7 @@
 | T15 | 采购单 API/页面 + A06 | R04 | 已完成 |
 | T16 | 到货 + 幂等 + 累计守卫 | R05/R25 | 已完成 |
 | T17 | 到货页面 + 未知结果重试 + A07 | R05/R24 | 已完成 |
-| T18 | 生产下发/反馈 + A10 | R07 | 未开始 |
+| T18 | 生产下发/反馈 + A10 | R07 | 已完成 |
 | T19 | 质检录入 + PASS 决策 + A12 | R09 | 未开始 |
 | T20 | 包装闸门 + A14 | R10 | 未开始 |
 | T21 | 发货闸门 + A15 | R11 | 未开始 |
@@ -94,6 +94,27 @@
 - [x] 100 件 × ¥12.50 预览与提交后均为 ¥1,250.00（125000 分）。
 - [x] 提交后详情显示客户/产品快照，刷新、独立 Cookie 会话 API 与第二浏览器均读回一致。
 - [x] 非法数量/价格由 API 拒绝且不落单（T13 集成测试覆盖）。
+
+## 最近完成 T18：生产下发/报工与 A10
+
+- [x] `ProductionOrder`/`ProductionFeedback` 模型：订单明细唯一、部门/产品/来源配件快照、整数分工艺价、`unitPriceVisible` 开关、PENDING/IN_PROGRESS/COMPLETED
+- [x] 迁移 `20261107050124_t18_production` 与 CHECK `20261107050300_t18_production_checks`（任务/反馈数量 > 0、工艺价 >= 0）已应用 dev/test
+- [x] `POST/GET /api/v1/orders/:orderId/production-orders`、`GET /api/v1/production-orders/:id`、`POST/GET .../feedbacks`、`GET /api/v1/tablet/production/my-tasks`、`.../order-history`
+- [x] 下发前置：采购全部到货、数量等于订单量、生产部门启用、来源配件属于本订单；重复下发 409；订单转 `IN_PRODUCTION`
+- [x] 报工：部门隔离、行锁 + `runIdempotent`、累计不得超过任务量、完工后拒绝；部分转 `IN_PROGRESS`、满量转 `COMPLETED`；写 `production.feedback` 审计
+- [x] operation-summary 的 `produced` 接入反馈累计，采购到齐且无任务时返回 `DISPATCH_PRODUCTION`
+- [x] 管理员订单详情“生产”段与下发 Modal；现场 `/tablet/production` 任务卡片与报工 Modal（未知结果可同键重试）
+- [x] 10 项生产集成测试通过；全量 16 文件 152 项通过；前端 build 3172 modules、typecheck 通过
+- [x] A10 浏览器 12/12：`ORD-20261107-0010` 任务 100 件，PRO-A 报工 100 后显示 100/100；单价 ¥1.20 可见；超量/完工后再报 409；PRO-B 读/写均 403
+- [x] DB：任务 `7838ac9e-c407-4ad5-b3bd-c4dee6aee453` 反馈 1 行、审计 1 行、状态 COMPLETED、累计 100
+- [x] 截图：`tests/reports/evidence/T18-order-production.png`、`T18-production-task.png`、`T18-production-success.png`、`T18-production-history.png`
+- [x] 文档：API 契约生产章节、数据字典生产表、feature-status R07/R08、README、`tests/reports/A10.md`、`tests/reports/T18-production.md`
+
+验收标准：
+- [x] PRO-A 完成任务并刷新后有效完成量为 100/100；同键重试不重复累计。
+- [x] 超量/完工后继续报工被 409 拒绝，数据库不新增反馈。
+- [x] PRO-B 读不到也无法反馈 PRO-A 的任务；管理员可读。
+- [x] 关闭 `unitPriceVisible` 时生产端不显示工艺单价（接口裁剪 + 页面“不公开”）。
 
 ## 最近完成 T17：到货页面与未知结果恢复
 

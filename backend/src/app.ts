@@ -11,6 +11,7 @@ import { masterDataRoutes } from './routes/master-data.js';
 import { orderRoutes } from './routes/orders.js';
 import { purchaseRoutes } from './routes/purchases.js';
 import { arrivalRoutes } from './routes/arrivals.js';
+import { productionRoutes } from './routes/production.js';
 
 export interface BuildAppOptions {
   logger?: boolean;
@@ -44,6 +45,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.register(orderRoutes);
   app.register(purchaseRoutes);
   app.register(arrivalRoutes);
+  app.register(productionRoutes);
 
   app.get('/api/v1/health', async () => ({
     status: 'ok',

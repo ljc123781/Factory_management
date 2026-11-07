@@ -177,7 +177,7 @@ describe('POST /purchase-items/:id/arrivals', () => {
     const summary = await api(`/orders/${order.id}/operation-summary`);
     const summaryBody = (await summary.json()) as any;
     expect(summaryBody.data.perItem[0].arrived).toBe(100);
-    expect(summaryBody.data.allowedActions).toEqual([]);
+    expect(summaryBody.data.allowedActions).toEqual(['DISPATCH_PRODUCTION']);
   });
 
   it('replays the same key and body without a second row or notification', async () => {

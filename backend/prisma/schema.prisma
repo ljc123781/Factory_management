@@ -48,6 +48,15 @@ enum PurchaseStatus {
   ARRIVED
 }
 
+/// Production task lifecycle for the M single-process flow. A task is dispatched
+/// only after every purchase line has arrived; feedback is cumulative and may
+/// never exceed the dispatched quantity.
+enum ProductionStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
 /// A department is the unit used for object-level authorization (a production
 /// user may only act on tasks of their own department). Categories mirror the
 /// four site roles; ADMIN has no department.
@@ -63,6 +72,8 @@ model Department {
 
   employees Employee[]
   users     AdminUser[]
+
+  productionOrders ProductionOrder[]
 
   @@index([category, active])
   @@index([active, deletedAt])
@@ -144,6 +155,8 @@ model Part {
   orderItems    OrderItem[]
   purchaseItems PurchaseItem[]
 
+  productionSourceOrders ProductionOrder[] @relation("ProductionSourcePart")
+
   @@unique([name, spec])
   @@index([active, deletedAt])
   @@index([name])
@@ -173,6 +186,8 @@ model Order {
 
   purchaseOrders PurchaseOrder[]
 
+  productionOrders ProductionOrder[]
+
   @@index([status, createdAt])
   @@index([customerId, createdAt])
   @@index([dueDate])
@@ -196,6 +211,8 @@ model OrderItem {
   part  Part  @relation(fields: [partId], references: [id], onDelete: Restrict)
 
   purchaseItems PurchaseItem[]
+
+  productionOrder ProductionOrder?
 
   @@index([orderId])
   @@index([partId])
@@ -271,6 +288,63 @@ model Arrival {
   @@index([createdById])
 }
 
+/// Production task dispatched to one production department. `orderItemId` is
+/// unique in the M single-process flow: one ordered product line is produced
+/// once. Product, source part and department names are snapshots. The process
+/// unit price is exposed to the department only when `unitPriceVisible` is true.
+model ProductionOrder {
+  id                    String           @id @default(uuid())
+  orderId               String
+  orderItemId           String           @unique
+  departmentId          String
+  departmentName        String
+  productCode           String
+  productName           String
+  productSpec           String
+  sourcePartId          String?
+  sourcePartCode        String?
+  sourcePartName        String?
+  sourcePartSpec        String?
+  processName           String
+  quantity              Int
+  processUnitPriceCents Int
+  unitPriceVisible      Boolean          @default(false)
+  status                ProductionStatus @default(PENDING)
+  dueDate               DateTime
+  createdById           String
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  order      Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  orderItem  OrderItem  @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  sourcePart Part?      @relation("ProductionSourcePart", fields: [sourcePartId], references: [id], onDelete: Restrict)
+  createdBy  AdminUser  @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  feedbacks  ProductionFeedback[]
+
+  @@index([status, createdAt])
+  @@index([departmentId, status])
+  @@index([orderId])
+  @@index([createdById])
+}
+
+/// One production feedback. The cumulative SUM over a task may never exceed the
+/// dispatched quantity; a feedback is a completion record, not a new task.
+model ProductionFeedback {
+  id                String   @id @default(uuid())
+  productionOrderId String
+  quantity          Int
+  note              String?
+  reportedById      String
+  createdAt         DateTime @default(now())
+
+  productionOrder ProductionOrder @relation(fields: [productionOrderId], references: [id], onDelete: Restrict)
+  reportedBy      AdminUser       @relation(fields: [reportedById], references: [id], onDelete: Restrict)
+
+  @@index([productionOrderId, createdAt])
+  @@index([reportedById])
+}
+
 /// Daily number allocator. The single-row counter is incremented with
 /// INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING inside the order
 /// transaction, so concurrent creates cannot receive the same display number.
@@ -300,6 +374,9 @@ model AdminUser {
 
   purchaseOrders PurchaseOrder[]
   arrivals       Arrival[]
+
+  productionOrders    ProductionOrder[]
+  productionFeedbacks ProductionFeedback[]
 
   @@index([role, active])
   @@index([departmentId])

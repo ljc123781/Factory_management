@@ -257,12 +257,16 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           purchaseOrders: {
             include: { items: { include: { arrivals: { select: { quantity: true } } } } },
           },
+          productionOrders: {
+            include: { feedbacks: { select: { quantity: true } } },
+          },
         },
       });
       if (!order) throw notFound('订单不存在');
 
       const purchasedByItem = new Map<string, number>();
       const arrivedByItem = new Map<string, number>();
+      const producedByItem = new Map<string, number>();
       for (const purchase of order.purchaseOrders) {
         for (const item of purchase.items) {
           purchasedByItem.set(
@@ -273,28 +277,35 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           arrivedByItem.set(item.orderItemId, (arrivedByItem.get(item.orderItemId) ?? 0) + arrived);
         }
       }
+      for (const task of order.productionOrders) {
+        const completed = task.feedbacks.reduce((sum, feedback) => sum + feedback.quantity, 0);
+        producedByItem.set(task.orderItemId, (producedByItem.get(task.orderItemId) ?? 0) + completed);
+      }
 
-      // Prototype: only the order and purchase modules exist. Production and
-      // downstream aggregates are added when those tables land; the response
+      // Downstream aggregates are added when those tables land; the response
       // shape stays stable.
       const perItem = order.items.map((item) => ({
         itemId: item.id,
         ordered: item.quantity,
         purchased: purchasedByItem.get(item.id) ?? 0,
         arrived: arrivedByItem.get(item.id) ?? 0,
-        produced: 0,
+        produced: producedByItem.get(item.id) ?? 0,
         passed: 0,
         packed: 0,
         shipped: 0,
       }));
       const purchasedTotal = [...purchasedByItem.values()].reduce((sum, value) => sum + value, 0);
       const arrivedTotal = [...arrivedByItem.values()].reduce((sum, value) => sum + value, 0);
-      const allowedActions =
-        order.status === 'PENDING_PURCHASE'
-          ? ['CREATE_PURCHASE']
-          : order.status === 'PURCHASING' && purchasedTotal > arrivedTotal
-            ? ['RECEIVE_PURCHASE']
-            : [];
+      const allowedActions: string[] = [];
+      if (order.status === 'PENDING_PURCHASE') {
+        allowedActions.push('CREATE_PURCHASE');
+      } else if (order.status === 'PURCHASING') {
+        if (arrivedTotal < purchasedTotal) {
+          allowedActions.push('RECEIVE_PURCHASE');
+        } else if (purchasedTotal > 0 && order.productionOrders.length === 0) {
+          allowedActions.push('DISPATCH_PRODUCTION');
+        }
+      }
 
       return {
         data: {

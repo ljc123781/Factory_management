@@ -1,6 +1,6 @@
 # 功能状态表（R01–R27）
 
-版本：v2.0 ｜ 更新：2026-11-06 ｜ 阶段：T01–T17（到货页面与未知结果恢复）
+版本：v2.1 ｜ 更新：2026-11-07 ｜ 阶段：T01–T18（生产下发/报工与 A10）
 说明：`未实现` 表示无可运行行为；`部分实现` 表示只有基础设施、尚不满足该条 M 的可观察验收；**不预填“已验收”**。F 全部未选做。
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
@@ -11,8 +11,8 @@
 | R04 采购 | M | 已实现（一单一采购、手选供应商/配件、价格快照、跨订单明细拒绝、采购页面与 A06 证据） | `backend/prisma/schema.prisma`、`backend/src/purchases/purchase-number.ts`、`backend/src/routes/purchases.ts`、`frontend/src/pages/admin/PurchaseCreatePage.tsx`、`frontend/src/pages/admin/PurchaseDetailPage.tsx` | 采购 100×2.52=252.00；真实 HTTP 10 项；跨订单 itemId 400 且无残留；到货后采购状态转 PARTIALLY_ARRIVED/ARRIVED |
 | R05 到货 | M | 已实现（到货 API、累计守卫、幂等重放、物流写/管理员查、物流现场到货页、超时未知结果查询/同键重试、A07 证据） | `backend/src/routes/arrivals.ts`、`frontend/src/pages/tablet/LogisticsPage.tsx`、`backend/prisma/schema.prisma`、`backend/tests/integration/arrivals.test.ts`、`tests/reports/evidence/A07-browser.json` | 100 件到货累计 100；同键同体重试同 ID 且 DB 仅 1 行；超量 409；物流 201、PRO-A 403、0/-1 400；超时扣住响应后 UI 显示未知，查询/重试均回到同一条；截图 `tests/reports/evidence/T17-*.png` |
 | R06 电镀 | M | 未实现（页面须标不适用） | — | T22/T23 标注 |
-| R07 生产 | M | 未实现 | — | T18 |
-| R08 单价开关 | M | 部分实现（字段 allowlist 与成本泄露断言；任务级单价开关待 T18） | `backend/src/auth/projection.ts`、`backend/tests/integration/guards.test.ts` | 现场响应无采购价/销售价/利润；逐任务工艺价 T18 |
+| R07 生产 | M | 已实现（管理员下发/订单详情入口、本部门任务、报工累计守卫、幂等与部门隔离；A10 证据） | `backend/prisma/schema.prisma`、`backend/src/routes/production.ts`、`backend/tests/integration/production.test.ts`、`frontend/src/pages/admin/OrderDetailPage.tsx`、`frontend/src/pages/tablet/ProductionPage.tsx`、`tests/reports/evidence/A10-browser.json` | 100 件任务由 PRO-A 报工 100 完工；超量/完工后再报 409；PRO-B 403；单价 1.20 可见；截图 `tests/reports/evidence/T18-*.png`；仅单任务/单部门，无返工/多人协作 |
+| R08 单价开关 | M | 已实现（字段 allowlist + 任务级 `unitPriceVisible`；未授权时响应与页面均不出现工艺价） | `backend/src/auth/projection.ts`、`backend/src/routes/production.ts`、`frontend/src/pages/tablet/ProductionPage.tsx` | 任务关闭开关时生产端显示“不公开”；A10 开启开关显示 ¥1.20 |
 | R09 质检 | M | 未实现 | — | T19 |
 | R10 包装 | M | 未实现 | — | T20 |
 | R11 发货 | M | 未实现 | — | T21 |

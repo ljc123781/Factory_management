@@ -1,0 +1,89 @@
+{
+  "orderNo": "ORD-20261107-0010",
+  "purchaseNo": "PO-20261107-0010",
+  "taskId": "7838ac9e-c407-4ad5-b3bd-c4dee6aee453",
+  "taskQuantity": 100,
+  "unitPriceVisible": true,
+  "processUnitPriceCents": 120,
+  "completed": 100,
+  "overLimit": "PRODUCTION_ALREADY_COMPLETED",
+  "proBRead": 403,
+  "proBFeedback": 403,
+  "results": [
+    {
+      "name": "订单详情显示下发生产入口",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "找到单价可见开关",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "开启工艺单价可见",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "name": "管理员下发任务成功",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "任务数量与价格快照",
+      "ok": true,
+      "detail": "{\"id\":\"7838ac9e-c407-4ad5-b3bd-c4dee6aee453\",\"orderId\":\"0983a20a-7d89-4ff9-b5d8-6e8071144edb\",\"orderNo\":\"ORD-20261107-0010\",\"orderStatus\":\"IN_PRODUCTION\",\"orderItemId\":\"5ae473fe-d3fa-4bcd-9074-685dc69fb1d4\",\"department\":{\"id\":\"d49d20f6-95aa-4b32-bf02-e57fcb682559\",\"code\":\"PROD-A\",\"name\":\"生产一部\"},\"product\":{\"code\":\"PRT-A10-FG-814380\",\"name\":\"A10成品814380\",\"spec\":\"成品规格\"},\"sourcePart\":{\"id\":\"4ed3ecb6-6373-4082-abf8-3630c5ad6d4b\",\"code\":\"PRT-A10-RM-814380\",\"name\":\"A10原料814380\",\"spec\":\"原料规格\"},\"processName\":\"车削\",\"quantity\":100,\"completedQuantity\":0,\"remainingQuantity\":100,\"status\":\"PENDING\",\"unitPriceVisible\":true,\"processUnitPriceCents\":120,\"dueDate\":\"2026-12-04T16:00:00.000Z\",\"createdBy\":{\"id\":\"70d86cfd-af70-4201-968a-2a709b4c3116\",\"name\":\"系统管理员\"},\"createdAt\":\"2026-11-07T05:20:18.642Z\",\"updatedAt\":\"2026-11-07T05:20:18.642Z\"}"
+    },
+    {
+      "name": "本部门生产账号可见任务",
+      "ok": true,
+      "detail": "车削\n待开工\nORD-20261107-0010\n产品\nPRT-A10-FG-814380 · A10成品814380\n\t\n规格\n成品规格\n\n\n来源配件\nPRT-A10-RM-814380 · A10原料814380\n\t\n交期\n2026/12/05\n\n\n任务量\n100 件\n\t\n已完成\n0 件\n\n\n工艺单价\n¥1.20\n\t\n部门\n生产一部\n0%\n报工"
+    },
+    {
+      "name": "工艺单价按开关可见",
+      "ok": true,
+      "detail": "车削\n待开工\nORD-20261107-0010\n产品\nPRT-A10-FG-814380 · A10成品814380\n\t\n规格\n成品规格\n\n\n来源配件\nPRT-A10-RM-814380 · A10原料814380\n\t\n交期\n2026/12/05\n\n\n任务量\n100 件\n\t\n已完成\n0 件\n\n\n工艺单价\n¥1.20\n\t\n部门\n生产一部\n0%\n报工"
+    },
+    {
+      "name": "打开当前订单的报工弹窗",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "报工数量默认剩余",
+      "ok": true,
+      "detail": "100"
+    },
+    {
+      "name": "生产账号报工 100 成功",
+      "ok": true,
+      "detail": "success"
+    },
+    {
+      "name": "刷新后显示当前订单完工 100/100",
+      "ok": true,
+      "detail": "现场作业生产\n生产一部员工\n生产一部\n退出\n生产任务\n2 个待生产\n刷新\n报工数量不得超过剩余任务量；网络超时后请使用同一幂等键重试，避免重复累计。\n车削\n待开工\nORD-20261107-0008\n产品\nPRT-A10-FG-694849 · A10成品694849\n\t\n规格\n成品规格\n\n\n来源配件\nPRT-A10-RM-694849 · A10原料694849\n\t\n交期\n2026/12/05\n\n\n任务量\n100 件\n\t\n已完成\n0 件\n\n\n工艺单价\n¥1.20\n\t\n部门\n生产一部\n0%\n报工\n车削\n待开工\nORD-20261107-0009\n产品\nPRT-A10-FG-760836 · A10成品760836\n\t\n规格\n成品规格\n\n\n来源配件\nPRT-A10-RM-760836 · A10原料760836\n\t\n交期\n2026/12/05\n\n\n任务量\n100 件\n\t\n已完成\n0 件\n\n\n"
+    },
+    {
+      "name": "服务端完成量为 100",
+      "ok": true,
+      "detail": "{\"id\":\"7838ac9e-c407-4ad5-b3bd-c4dee6aee453\",\"orderId\":\"0983a20a-7d89-4ff9-b5d8-6e8071144edb\",\"orderNo\":\"ORD-20261107-0010\",\"orderStatus\":\"IN_PRODUCTION\",\"orderItemId\":\"5ae473fe-d3fa-4bcd-9074-685dc69fb1d4\",\"department\":{\"id\":\"d49d20f6-95aa-4b32-bf02-e57fcb682559\",\"code\":\"PROD-A\",\"name\":\"生产一部\"},\"product\":{\"code\":\"PRT-A10-FG-814380\",\"name\":\"A10成品814380\",\"spec\":\"成品规格\"},\"sourcePart\":{\"id\":\"4ed3ecb6-6373-4082-abf8-3630c5ad6d4b\",\"code\":\"PRT-A10-RM-814380\",\"name\":\"A10原料814380\",\"spec\":\"原料规格\"},\"processName\":\"车削\",\"quantity\":100,\"completedQuantity\":100,\"remainingQuantity\":0,\"status\":\"COMPLETED\",\"unitPriceVisible\":true,\"processUnitPriceCents\":120,\"dueDate\":\"2026-12-04T16:00:00.000Z\",\"createdBy\":{\"id\":\"70d86cfd-af70-4201-968a-2a709b4c3116\",\"name\":\"系统管理员\"},\"createdAt\":\"2026-11-07T05:20:18.642Z\",\"updatedAt\":\"2026-11-07T05:20:21.162Z\"}"
+    },
+    {
+      "name": "完成后继续报工被拒绝",
+      "ok": true,
+      "detail": "{\"error\":{\"code\":\"PRODUCTION_ALREADY_COMPLETED\",\"message\":\"生产任务已完成，不能继续反馈\"},\"requestId\":\"971333a0-8b33-460e-bcac-43b4894abccb\"}"
+    },
+    {
+      "name": "PRO-B 不能读取 PRO-A 任务",
+      "ok": true,
+      "detail": "403"
+    },
+    {
+      "name": "PRO-B 不能给 PRO-A 任务报工",
+      "ok": true,
+      "detail": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"该生产任务不属于当前部门\"},\"requestId\":\"c511cc91-c2b4-4a34-ac3a-d27250683f7e\"}"
+    }
+  ]
+}

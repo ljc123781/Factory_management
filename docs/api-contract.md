@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v0.2（2026-11-05，T10 主数据）
+版本：v0.3（2026-11-07，T18 生产下发与报工）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -200,7 +200,7 @@
 
 ### GET /api/v1/orders/:id/operation-summary
 
-返回订单状态、逐明细 `{ itemId, ordered, purchased, arrived, produced, passed, packed, shipped }` 与 `allowedActions`。`purchased` 按采购单累计、`arrived` 按到货记录累计；其余模块累计值暂为 0。`PENDING_PURCHASE` 返回 `["CREATE_PURCHASE"]`，`PURCHASING` 且尚未全部到货时返回 `["RECEIVE_PURCHASE"]`，到齐后返回 `[]`；响应形状在后续阶段保持稳定。
+返回订单状态、逐明细 `{ itemId, ordered, purchased, arrived, produced, passed, packed, shipped }` 与 `allowedActions`。`purchased` 按采购单累计、`arrived` 按到货记录累计、`produced` 按生产反馈累计；其余模块累计值暂为 0。`PENDING_PURCHASE` 返回 `["CREATE_PURCHASE"]`，`PURCHASING` 且尚未全部到货时返回 `["RECEIVE_PURCHASE"]`，采购到齐且无生产任务时返回 `["DISPATCH_PRODUCTION"]`，下发生产后返回 `[]`。
 
 ### 订单错误码
 
@@ -332,6 +332,76 @@
 | 409 | `IDEMPOTENCY_IN_PROGRESS` | 同键请求仍在处理中 |
 | 404 | `IDEMPOTENCY_NOT_FOUND` | 查询的幂等键不存在、过期或不属于当前用户 |
 
+## 生产任务（R07，M 版一单一任务）
+
+管理员在采购全部到货后下发；生产角色只能读取、反馈本部门任务。单价仅在管理员或任务 `unitPriceVisible=true` 时返回。
+
+### POST /api/v1/orders/:orderId/production-orders
+
+```json
+{
+  "orderItemId": "uuid",
+  "departmentId": "uuid",
+  "processName": "车削",
+  "quantity": 100,
+  "processUnitPriceCents": 120,
+  "unitPriceVisible": true,
+  "sourcePartId": "uuid"
+}
+```
+
+- 仅管理员；订单必须 `PURCHASING` 且该明细的采购单已全部到货，否则 `409 PRODUCTION_NOT_READY`，details 含 `pendingPurchaseItemIds`。
+- `quantity` 必须等于订单明细数量，否则 `400 PRODUCTION_QUANTITY_MISMATCH`；每张订单明细只能下发一次，重复 `409 PRODUCTION_ALREADY_EXISTS`。
+- 部门必须是启用的生产部门，否则 `400 INVALID_DEPARTMENT`；来源配件必须属于本订单的采购明细，否则 `400 INVALID_SOURCE_PART`。
+- 成功 201，写入产品/来源配件/部门快照，订单转 `IN_PRODUCTION`，写 `production.dispatch` 审计。
+
+### GET /api/v1/orders/:orderId/production-orders
+
+仅管理员；返回该订单的生产任务数组 `{ data: [...] }`。
+
+### GET /api/v1/production-orders/:id
+
+管理员或本部门生产角色；跨部门 `403 FORBIDDEN`。返回任务、完成量/剩余量、状态与（按开关裁剪后的）工艺单价。
+
+### GET /api/v1/tablet/production/my-tasks
+
+生产角色；返回本部门 `PENDING`/`IN_PROGRESS` 任务，按创建时间升序，字段含 `orderNo`、产品/来源配件快照、`processName`、`quantity`、`completedQuantity`、`remainingQuantity`、`status`、`unitPriceVisible`、`processUnitPriceCents?`、`dueDate`。
+
+### GET /api/v1/tablet/production/order-history
+
+生产角色；返回本部门最近 50 条 `COMPLETED` 任务。
+
+### POST /api/v1/production-orders/:id/feedbacks
+
+```json
+{ "quantity": 40, "note": "可选，最多 500 字" }
+```
+
+- 仅本部门生产角色；必须携带 `Idempotency-Key`，缺失 `400 IDEMPOTENCY_KEY_REQUIRED`。
+- 事务内锁定任务行并累计反馈；累计超过任务量返回 `409 PRODUCTION_FEEDBACK_EXCEEDS_TASK`，details 含 `taskQuantity`、`alreadyCompleted`、`requested`、`remaining`。
+- 任务已完成再反馈返回 `409 PRODUCTION_ALREADY_COMPLETED`。
+- 部分反馈转 `IN_PROGRESS`，累计达到任务量转 `COMPLETED`；写 `production.feedback` 审计。
+- 同键同体重放返回首次 201 与相同记录，响应头 `Idempotency-Replayed: true`；同键异体 `409 IDEMPOTENCY_KEY_REUSED`。
+
+### GET /api/v1/production-orders/:id/feedbacks
+
+管理员或本部门生产角色；返回反馈明细、`completedQuantity` 与 `remainingQuantity`。
+
+### 生产错误码
+
+| 状态 | code | 场景 |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | 数量/工艺名/金额不合法 |
+| 400 | `INVALID_DEPARTMENT` | 非生产部门或部门已停用 |
+| 400 | `INVALID_SOURCE_PART` | 来源配件不属于本订单采购明细 |
+| 400 | `PRODUCTION_QUANTITY_MISMATCH` | 下发数量不等于订单明细数量 |
+| 403 | `FORBIDDEN` | 非管理员下发，或跨部门读取/报工 |
+| 404 | `NOT_FOUND` | 订单/任务不存在 |
+| 409 | `PRODUCTION_NOT_READY` | 采购未全部到货 |
+| 409 | `PRODUCTION_ALREADY_EXISTS` | 该订单明细已下发 |
+| 409 | `PRODUCTION_ALREADY_COMPLETED` | 任务已完成仍继续报工 |
+| 409 | `PRODUCTION_FEEDBACK_EXCEEDS_TASK` | 累计反馈超过任务量 |
+
 ## 错误码索引（当前）
 
 | code | 含义 |
@@ -351,4 +421,6 @@
 | `IDEMPOTENCY_KEY_REQUIRED` / `IDEMPOTENCY_KEY_REUSED` / `IDEMPOTENCY_IN_PROGRESS` | 到货缺少幂等键、同键异体、同键处理中 |
 | `IDEMPOTENCY_NOT_FOUND` | 查询的到货幂等键不存在或不可见 |
 | `ARRIVAL_EXCEEDS_PURCHASE` | 累计到货超过采购量 |
+| `PRODUCTION_NOT_READY` / `PRODUCTION_ALREADY_EXISTS` / `PRODUCTION_ALREADY_COMPLETED` | 采购未到齐、重复下发、完工后继续报工 |
+| `PRODUCTION_QUANTITY_MISMATCH` / `PRODUCTION_FEEDBACK_EXCEEDS_TASK` / `INVALID_SOURCE_PART` | 下发数量不符、报工超量、来源配件非法 |
 | `INTERNAL_ERROR` | 未预期服务端错误 |

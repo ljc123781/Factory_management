@@ -1,16 +1,47 @@
 import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
-import { Button, Card, Descriptions, Divider, Space, Table, Typography, type TableColumnsType } from 'antd';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Descriptions,
+  Divider,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Space,
+  Switch,
+  Table,
+  Tag,
+  Typography,
+  type TableColumnsType,
+} from 'antd';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ErrorState } from '../../components/AsyncState';
-import { api } from '../../lib/api';
-import { formatYuan } from '../../lib/money';
+import { ApiError, api } from '../../lib/api';
+import { formatYuan, parseYuanToCents } from '../../lib/money';
 import { OrderStatusTag, formatBusinessDate, formatBusinessDateTime } from './orders/shared';
 import type { OrderDetail, OrderItem } from './orders/types';
 import type { PurchaseOrder } from './purchases/types';
+import type { OrderOperationSummary, ProductionTask } from './production/types';
 
 export default function OrderDetailPage() {
   const { id = '' } = useParams();
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const [dispatchOpen, setDispatchOpen] = useState(false);
+  const [dispatchForm] = Form.useForm<{
+    departmentId: string;
+    processName: string;
+    quantity: number;
+    unitPrice: string;
+    unitPriceVisible: boolean;
+  }>();
+
   const query = useQuery({
     queryKey: ['order', id],
     queryFn: () => api.get<{ data: OrderDetail }>(`/orders/${id}`),
@@ -20,6 +51,50 @@ export default function OrderDetailPage() {
     queryKey: ['purchases', id],
     queryFn: () => api.get<{ data: PurchaseOrder[] }>(`/orders/${id}/purchase-orders`),
     enabled: Boolean(id),
+  });
+  const summary = useQuery({
+    queryKey: ['order-summary', id],
+    queryFn: () => api.get<{ data: OrderOperationSummary }>(`/orders/${id}/operation-summary`),
+    enabled: Boolean(id),
+  });
+  const production = useQuery({
+    queryKey: ['production-orders', id],
+    queryFn: () => api.get<{ data: ProductionTask[] }>(`/orders/${id}/production-orders`),
+    enabled: Boolean(id),
+  });
+  const departments = useQuery({
+    queryKey: ['departments', 'production-options'],
+    queryFn: () =>
+      api.get<{ data: Array<{ id: string; code: string; name: string; category: string }> }>(
+        '/departments?pageSize=100',
+      ),
+    enabled: dispatchOpen,
+  });
+
+  const dispatch = useMutation({
+    mutationFn: (values: {
+      departmentId: string;
+      processName: string;
+      quantity: number;
+      unitPrice: string;
+      unitPriceVisible: boolean;
+    }) =>
+      api.post(`/orders/${id}/production-orders`, {
+        orderItemId: query.data?.data.items[0]?.id,
+        departmentId: values.departmentId,
+        processName: values.processName,
+        quantity: values.quantity,
+        processUnitPriceCents: parseYuanToCents(values.unitPrice),
+        unitPriceVisible: values.unitPriceVisible,
+      }),
+    onSuccess: () => {
+      void message.success('生产任务已下发');
+      setDispatchOpen(false);
+      dispatchForm.resetFields();
+      void queryClient.invalidateQueries({ queryKey: ['order', id] });
+      void queryClient.invalidateQueries({ queryKey: ['order-summary', id] });
+      void queryClient.invalidateQueries({ queryKey: ['production-orders', id] });
+    },
   });
 
   const columns: TableColumnsType<OrderItem> = [
@@ -125,6 +200,54 @@ export default function OrderDetailPage() {
               </Space>
             )}
 
+            <Divider titlePlacement="start">生产</Divider>
+            {production.data?.data[0] ? (
+              <Space direction="vertical" size={6} style={{ width: '100%' }}>
+                <Space wrap>
+                  <Tag color="blue">{production.data.data[0].department.name}</Tag>
+                  <Typography.Text strong>{production.data.data[0].processName}</Typography.Text>
+                  <Typography.Text type="secondary">
+                    完成 {production.data.data[0].completedQuantity} / {production.data.data[0].quantity}
+                  </Typography.Text>
+                  <Tag color={production.data.data[0].status === 'COMPLETED' ? 'green' : 'processing'}>
+                    {production.data.data[0].status === 'COMPLETED'
+                      ? '已完工'
+                      : production.data.data[0].status === 'IN_PROGRESS'
+                        ? '生产中'
+                        : '待开工'}
+                  </Tag>
+                </Space>
+                <Typography.Text type="secondary">
+                  来源配件：{production.data.data[0].sourcePart?.code ?? '—'} ·{' '}
+                  {production.data.data[0].sourcePart?.name ?? '—'} · 工艺单价{' '}
+                  {production.data.data[0].unitPriceVisible
+                    ? formatYuan(production.data.data[0].processUnitPriceCents ?? 0)
+                    : '不公开'}
+                </Typography.Text>
+              </Space>
+            ) : summary.data?.data.allowedActions.includes('DISPATCH_PRODUCTION') ? (
+              <Space>
+                <Typography.Text type="secondary">采购已全部到货，可下发生产。</Typography.Text>
+                <Button
+                  type="primary"
+                  onClick={() => {
+                    dispatchForm.setFieldsValue({
+                      departmentId: undefined,
+                      processName: '',
+                      quantity: order.items[0]?.quantity ?? 1,
+                      unitPrice: '',
+                      unitPriceVisible: false,
+                    });
+                    setDispatchOpen(true);
+                  }}
+                >
+                  下发生产
+                </Button>
+              </Space>
+            ) : (
+              <Typography.Text type="secondary">采购全部到货后可下发生产任务。</Typography.Text>
+            )}
+
             <Divider titlePlacement="start">产品明细</Divider>
             <Table<OrderItem>
               rowKey="id"
@@ -147,6 +270,81 @@ export default function OrderDetailPage() {
           </>
         ) : null}
       </Card>
+
+      <Modal
+        title="下发生产任务"
+        open={dispatchOpen}
+        onCancel={() => setDispatchOpen(false)}
+        onOk={() => dispatchForm.submit()}
+        okText="确认下发"
+        confirmLoading={dispatch.isPending}
+        destroyOnHidden
+      >
+        {dispatch.error ? (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={dispatch.error instanceof ApiError ? dispatch.error.message : '下发失败，请稍后重试'}
+          />
+        ) : null}
+        <Form
+          form={dispatchForm}
+          layout="vertical"
+          onFinish={(values) => dispatch.mutate(values)}
+        >
+          <Form.Item
+            label="生产部门"
+            name="departmentId"
+            rules={[{ required: true, message: '请选择生产部门' }]}
+          >
+            <Select
+              placeholder="选择生产部门"
+              loading={departments.isLoading}
+              options={(departments.data?.data ?? [])
+                .filter((department) => department.category === 'PRODUCTION')
+                .map((department) => ({
+                  value: department.id,
+                  label: `${department.code} · ${department.name}`,
+                }))}
+            />
+          </Form.Item>
+          <Form.Item
+            label="工艺名称"
+            name="processName"
+            rules={[{ required: true, message: '请输入工艺名称' }]}
+          >
+            <Input maxLength={60} placeholder="如 车削 / 装配" />
+          </Form.Item>
+          <Form.Item label="生产数量" name="quantity">
+            <InputNumber min={1} precision={0} disabled style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item
+            label="工艺单价（元）"
+            name="unitPrice"
+            rules={[
+              { required: true, message: '请输入工艺单价' },
+              {
+                validator: (_rule, value: string) => {
+                  if (parseYuanToCents(String(value ?? '')) === null) {
+                    return Promise.reject(new Error('请输入合法金额，最多两位小数'));
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+          >
+            <Input prefix="¥" inputMode="decimal" placeholder="如 1.20" />
+          </Form.Item>
+          <Form.Item
+            label="向生产端展示工艺单价"
+            name="unitPriceVisible"
+            valuePropName="checked"
+          >
+            <Switch />
+          </Form.Item>
+        </Form>
+      </Modal>
     </Space>
   );
 }

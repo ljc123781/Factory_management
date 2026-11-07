@@ -1,7 +1,7 @@
-# 数据字典（身份、主数据与订单）
+# 数据字典（身份、主数据、订单与生产）
 
-版本：v0.2（2026-11-06，T12）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据、R03 订单模型。采购、生产、库存等表在后续任务追加。
+版本：v0.3（2026-11-07，T18）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产。库存等表在后续任务追加。
 
 ## 约定
 
@@ -207,6 +207,47 @@
 
 索引：`(purchaseItemId, arrivedAt)`、`(createdById)`。累计到货量由 `SUM(quantity)` 计算，不冗余存储；幂等键与响应快照存放在 `IdempotencyRecord`（scope `purchase-arrival`），因此重试不会重复插行。
 
+## 生产
+
+### ProductionOrder（生产任务）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `orderId` | text | 外键 → Order，`onDelete: Restrict` |
+| `orderItemId` | text | 外键 → OrderItem，**唯一**；每张订单明细只能下发一次 |
+| `departmentId` | text | 外键 → Department，`onDelete: Restrict`；必须是生产类别 |
+| `departmentName` | text | 下发时部门名称快照 |
+| `productCode` / `productName` / `productSpec` | text | 成品快照 |
+| `sourcePartId` / `sourcePartCode` / `sourcePartName` / `sourcePartSpec` | text? | 来源采购配件与快照 |
+| `processName` | text | 工艺名称，最多 60 字 |
+| `quantity` | integer | `CHECK quantity > 0`；M 版等于订单明细数量 |
+| `processUnitPriceCents` | integer | `CHECK >= 0`，整数分 |
+| `unitPriceVisible` | boolean | 是否向生产角色展示工艺单价 |
+| `status` | enum | `PENDING` / `IN_PROGRESS` / `COMPLETED` |
+| `dueDate` | timestamp | 订单交期快照 |
+| `createdById` | text | 外键 → AdminUser，`onDelete: Restrict` |
+| `createdAt` / `updatedAt` | timestamp | 时间戳 |
+
+索引：`(status, createdAt)`、`(departmentId, status)`、`(orderId)`、`(createdById)`。
+
+### ProductionFeedback（生产反馈）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `productionOrderId` | text | 外键 → ProductionOrder，`onDelete: Restrict` |
+| `quantity` | integer | `CHECK quantity > 0` |
+| `note` | text? | 备注，最多 500 字 |
+| `reportedById` | text | 外键 → AdminUser，`onDelete: Restrict` |
+| `createdAt` | timestamp | 反馈时间 |
+
+索引：`(productionOrderId, createdAt)`、`(reportedById)`。完成量由 `SUM(quantity)` 计算，不冗余存储；报工幂等记录 scope 为 `production-feedback`。
+
+### 生产状态
+
+`PENDING → IN_PROGRESS → COMPLETED`。首次报工但未满量转 `IN_PROGRESS`，累计达到 `quantity` 转 `COMPLETED`；完工后拒绝继续报工。
+
 ### AuditLog（审计）
 
 | 字段 | 类型 | 说明 |
@@ -236,3 +277,5 @@
 | `20261106141000_t15_purchase_checks` | 采购数量 > 0、采购单价分 >= 0 的 CHECK 约束 |
 | `20261106142708_t16_arrivals` | 到货记录表与索引 |
 | `20261106143000_t16_arrival_checks` | 到货数量 > 0 的 CHECK 约束 |
+| `20261107050124_t18_production` | 生产任务、生产反馈表与枚举 |
+| `20261107050300_t18_production_checks` | 任务/反馈数量 > 0、工艺单价分 >= 0 的 CHECK 约束 |
