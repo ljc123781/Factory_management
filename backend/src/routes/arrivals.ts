@@ -6,6 +6,7 @@ import { AppError, badRequest, conflict, notFound } from '../common/errors.js';
 import { runIdempotent } from '../common/idempotency.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
+import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
 
 /**
  * Arrival registration (R05 M).
@@ -149,6 +150,20 @@ export const arrivalRoutes: FastifyPluginAsync = async (app) => {
             requestId: request.id,
             result: 'SUCCESS',
             after: data,
+          });
+
+          await recordOrderEvent(tx, {
+            orderId: item.purchaseOrder.order.id,
+            type: ORDER_EVENT_TYPES.ARRIVAL_RECORDED,
+            actorId: actor.id,
+            actorRole: actor.role,
+            resourceType: 'Arrival',
+            resourceId: arrival.id,
+            quantity: arrival.quantity,
+            metadata: {
+              purchaseNo: item.purchaseOrder.purchaseNo,
+              cumulativeArrived: data.cumulativeArrived,
+            },
           });
 
           return { statusCode: 201, body: { data } };

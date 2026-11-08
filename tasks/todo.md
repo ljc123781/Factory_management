@@ -29,7 +29,7 @@
 | T19 | 质检录入 + PASS 决策 + A12 | R09 | 已完成 |
 | T20 | 包装闸门 + A14 | R10 | 已完成 |
 | T21 | 发货闸门 + A15 | R11 | 已完成 |
-| T22 | 状态机/时间线/动作守卫 + A23 | R16 | 未开始 |
+| T22 | 状态机/时间线/动作守卫 + A23 | R16 | 已完成 |
 | T23 | 现场四队列（物流/生产/品控/包装） | R01/R07 | 未开始 |
 | T24 | 库存原子调整 + 首建唯一 + 流水 | R13/R14 | 未开始 |
 | T25 | 幂等/并发测试套件 + A19/A20/A32 | R25 | 未开始 |
@@ -44,6 +44,32 @@
 | T34 | 干净环境与浏览器闭环 | R26 | 未开始 |
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
+
+## T22：状态投影、事件与 A23（已完成）
+
+- [x] `OrderEvent`（订单、类型、操作者/角色、资源类型/ID、数量、前后状态、metadata、时间）模型与两个索引
+- [x] 迁移 `20261108062538_t22_order_events`，dev/test 均应用（共 19 条）
+- [x] `backend/src/orders/state.ts`：`ORDER_ACTIONS`、`OrderAggregates`、`deriveAllowedActions`、`ALLOWED_TRANSITIONS`、`assertTransition`（409 `INVALID_STATUS_TRANSITION`）
+- [x] `backend/src/orders/events.ts`：13 类事件常量与 `recordOrderEvent(tx, input)`，与业务写入同事务
+- [x] 采购/到货/生产/质检/包装/发货六个路由全部补事件，记录真实资源 ID、操作者与状态迁移
+- [x] operation-summary 改用后端集中策略，前端不再自行推断 allowedActions
+- [x] `GET /api/v1/orders/:id/timeline`：管理员专用，返回订单摘要、事件流与九阶段投影
+- [x] `backend/src/orders/timeline.ts`：九阶段投影，电镀恒为 `NOT_APPLICABLE`，无伪事件
+- [x] `PATCH /api/v1/orders/:id` 明确拒绝通用状态修改：409 `STATUS_CHANGE_NOT_ALLOWED`
+- [x] 管理员订单详情新增 `OrderTimeline`：Steps 九阶段 + 事件 Timeline，显示原始 type、资源、操作者、时间
+- [x] 5 项时间线集成测试；全量 **20 文件 186 项通过**；typecheck、frontend build 通过
+- [x] A23 浏览器/HTTP 13 项通过：13 事件顺序、九阶段、电镀 N/A、无伪事件、PATCH 409、标签改名不改投影
+- [x] 截图 `T22-order-timeline.png`、`T22-order-timeline-events.png`；机器结果 `A23-browser.json`
+- [x] `docs/api-contract.md` v0.7、`docs/data-dictionary.md` v0.7、`docs/feature-status.md` v2.5
+- [x] 记录 `tests/reports/T22-timeline.md`、`tests/reports/A23.md`
+
+验收标准：
+
+- [x] 正常流程后事件 type、资源 ID、操作者与时间均与实际业务记录一致。
+- [x] 无电镀订单显示“不适用”，事件流中不出现电镀伪事件。
+- [x] 修改前端本地中文标签不改变阶段投影与 allowedActions。
+- [x] 管理员直接 PATCH 状态返回 409，状态保持不变；普通角色访问时间线 403。
+- [x] 摘要状态不替代业务事实：事件来自事务内写入，不由前端或 fixture 补齐。
 
 ## T21：发货闸门与 A15（已完成）
 

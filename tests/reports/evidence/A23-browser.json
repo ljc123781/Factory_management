@@ -1,0 +1,143 @@
+{
+  "startedAt": "2026-11-08T07:03:23.184Z",
+  "checks": {
+    "created": true,
+    "thirteenEvents": true,
+    "electroplatingNotApplicable": true,
+    "noFakeElectroplatingEvent": true,
+    "allEventsHaveResourceAndActor": true,
+    "actorEmails": [
+      "admin@factory.local",
+      "logistics@factory.local",
+      "pro-a@factory.local",
+      "qc@factory.local",
+      "pack@factory.local"
+    ],
+    "orderCompleted": true,
+    "genericPatchStatus": 409,
+    "genericPatchCode": "STATUS_CHANGE_NOT_ALLOWED",
+    "genericPatchRejected": true,
+    "uiNineStages": true,
+    "uiThirteenEvents": true,
+    "uiElectroplatingNotApplicable": true,
+    "uiActorsVisible": true,
+    "labelMutationKeepsProjection": true,
+    "apiProjectionStable": true
+  },
+  "orderId": "f442f500-9b0c-4135-ae3c-053dffbe4df4",
+  "orderNo": "ORD-20261108-0012",
+  "eventTypes": [
+    "ORDER_CREATED",
+    "PURCHASE_CREATED",
+    "ARRIVAL_RECORDED",
+    "PRODUCTION_DISPATCHED",
+    "PRODUCTION_REPORTED",
+    "QC_DISPATCHED",
+    "QC_RECORDED",
+    "QC_PASSED",
+    "PACKING_DISPATCHED",
+    "PACKING_RECORDED",
+    "SHIPMENT_TRIGGERED",
+    "SHIPMENT_RECORDED",
+    "ORDER_COMPLETED"
+  ],
+  "stages": [
+    {
+      "key": "ORDER",
+      "state": "DONE",
+      "completedAt": "2026-11-08T07:03:23.454Z"
+    },
+    {
+      "key": "PURCHASE",
+      "state": "DONE",
+      "completedAt": "2026-11-08T07:03:23.477Z"
+    },
+    {
+      "key": "ARRIVAL",
+      "state": "DONE",
+      "completedAt": "2026-11-08T07:03:23.497Z"
+    },
+    {
+      "key": "PRODUCTION",
+      "state": "DONE",
+      "completedAt": "2026-11-08T07:03:23.535Z"
+    },
+    {
+      "key": "QC",
+      "state": "DONE",
+      "completedAt": "2026-11-08T07:03:23.581Z"
+    },
+    {
+      "key": "PACKING",
+      "state": "DONE",
+      "completedAt": "2026-11-08T07:03:23.602Z"
+    },
+    {
+      "key": "SHIPPING",
+      "state": "DONE",
+      "completedAt": "2026-11-08T07:03:23.623Z"
+    },
+    {
+      "key": "COMPLETED",
+      "state": "DONE",
+      "completedAt": "2026-11-08T07:03:23.625Z"
+    },
+    {
+      "key": "ELECTROPLATING",
+      "state": "NOT_APPLICABLE",
+      "completedAt": null
+    }
+  ],
+  "ui": {
+    "stepCount": 9,
+    "stepTitles": [
+      "订单创建\n已完成",
+      "采购下单\n已完成",
+      "采购到货\n已完成",
+      "生产完成\n已完成",
+      "质检放行\n已完成",
+      "包装完成\n已完成",
+      "发货完成\n已完成",
+      "订单完成\n已完成",
+      "电镀\n不适用"
+    ],
+    "stageTitleCount": 9,
+    "tags": [
+      "已完成",
+      "已完成",
+      "已完成",
+      "已完成",
+      "已完成",
+      "已完成",
+      "已完成",
+      "已完成",
+      "不适用"
+    ],
+    "eventTypes": [
+      "ORDER_CREATED",
+      "PURCHASE_CREATED",
+      "ARRIVAL_RECORDED",
+      "PRODUCTION_DISPATCHED",
+      "PRODUCTION_REPORTED",
+      "QC_DISPATCHED",
+      "QC_RECORDED",
+      "QC_PASSED",
+      "PACKING_DISPATCHED",
+      "PACKING_RECORDED",
+      "SHIPMENT_TRIGGERED",
+      "SHIPMENT_RECORDED",
+      "ORDER_COMPLETED"
+    ],
+    "eventCount": 13,
+    "hasElectroplatingLabel": true,
+    "hasNotApplicable": true,
+    "actorEmails": [
+      "logistics@factory.local",
+      "pro-a@factory.local",
+      "qc@factory.local",
+      "pack@factory.local"
+    ]
+  },
+  "finishedAt": "2026-11-08T07:03:27.758Z",
+  "status": "PASS"
+}

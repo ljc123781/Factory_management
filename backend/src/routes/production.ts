@@ -7,6 +7,7 @@ import { AppError, badRequest, conflict, forbidden, notFound } from '../common/e
 import { runIdempotent } from '../common/idempotency.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
+import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
 
 /**
  * Production dispatch and feedback (R07 M).
@@ -230,6 +231,19 @@ export const productionRoutes: FastifyPluginAsync = async (app) => {
             after: serializeTask(task, true),
           });
 
+          await recordOrderEvent(tx, {
+            orderId: order.id,
+            type: ORDER_EVENT_TYPES.PRODUCTION_DISPATCHED,
+            actorId: actor.id,
+            actorRole: actor.role,
+            resourceType: 'ProductionOrder',
+            resourceId: task.id,
+            quantity: task.quantity,
+            fromStatus: 'PURCHASING',
+            toStatus: 'IN_PRODUCTION',
+            metadata: { departmentName: task.departmentName, processName: task.processName },
+          });
+
           return task;
         });
       } catch (error) {
@@ -368,7 +382,7 @@ export const productionRoutes: FastifyPluginAsync = async (app) => {
             });
           }
 
-          await tx.productionFeedback.create({
+          const feedback = await tx.productionFeedback.create({
             data: {
               productionOrderId: task.id,
               quantity: body.quantity,
@@ -400,6 +414,17 @@ export const productionRoutes: FastifyPluginAsync = async (app) => {
               status: updated.status,
               feedbackQuantity: body.quantity,
             },
+          });
+
+          await recordOrderEvent(tx, {
+            orderId: task.orderId,
+            type: ORDER_EVENT_TYPES.PRODUCTION_REPORTED,
+            actorId: actor.id,
+            actorRole: actor.role,
+            resourceType: 'ProductionFeedback',
+            resourceId: feedback.id,
+            quantity: body.quantity,
+            metadata: { taskId: task.id, cumulativeCompleted: after },
           });
 
           return {

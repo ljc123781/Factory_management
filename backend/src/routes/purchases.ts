@@ -7,6 +7,7 @@ import { AppError, badRequest, conflict, notFound } from '../common/errors.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
 import { nextPurchaseNo } from '../purchases/purchase-number.js';
+import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
 
 /**
  * Purchase order APIs (R04 M).
@@ -200,6 +201,19 @@ export const purchaseRoutes: FastifyPluginAsync = async (app) => {
             requestId: request.id,
             result: 'SUCCESS',
             after: serializePurchase(purchase),
+          });
+
+          await recordOrderEvent(tx, {
+            orderId: order.id,
+            type: ORDER_EVENT_TYPES.PURCHASE_CREATED,
+            actorId: actor.id,
+            actorRole: actor.role,
+            resourceType: 'PurchaseOrder',
+            resourceId: purchase.id,
+            quantity: purchase.items[0]?.quantity ?? null,
+            fromStatus: 'PENDING_PURCHASE',
+            toStatus: 'PURCHASING',
+            metadata: { purchaseNo: purchase.purchaseNo, supplierName: purchase.supplierName },
           });
 
           return purchase;

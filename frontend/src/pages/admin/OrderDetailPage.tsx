@@ -31,6 +31,7 @@ import type { OrderOperationSummary, ProductionTask } from './production/types';
 import type { Inspection } from './inspections/types';
 import type { PackingSummary } from './packing/types';
 import type { ShipmentSummary } from './shipping/types';
+import OrderTimeline from './orders/OrderTimeline';
 
 export default function OrderDetailPage() {
   const { id = '' } = useParams();
@@ -260,6 +261,8 @@ export default function OrderDetailPage() {
             />
 
             <Divider titlePlacement="start">采购</Divider>
+            <OrderTimeline orderId={order.id} />
+
             {purchases.isLoading ? (
               <Typography.Text type="secondary">加载采购信息…</Typography.Text>
             ) : purchases.error ? (

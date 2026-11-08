@@ -209,6 +209,7 @@ model Order {
 
   packingRecords PackingRecord[]
   shipments      Shipment[]
+  events         OrderEvent[]
 
   @@index([status, createdAt])
   @@index([customerId, createdAt])
@@ -500,6 +501,7 @@ model AdminUser {
 
   packingRecords PackingRecord[] @relation("PackingPackedBy")
   shipments      Shipment[]      @relation("ShipmentShippedBy")
+  orderEvents    OrderEvent[]
 
   @@index([role, active])
   @@index([departmentId])
@@ -565,4 +567,28 @@ model AuditLog {
   @@index([resourceType, resourceId, createdAt])
   @@index([actorId, createdAt])
   @@index([createdAt])
+}
+
+/// Append-only business timeline for an order. Every state-changing action
+/// writes one row inside the same transaction as the business record, so the
+/// projection can be rebuilt from facts instead of inferring from Chinese text.
+model OrderEvent {
+  id           String       @id @default(uuid())
+  orderId      String
+  type         String
+  actorId      String?
+  actorRole    Role?
+  resourceType String
+  resourceId   String
+  quantity     Int?
+  fromStatus   OrderStatus?
+  toStatus     OrderStatus?
+  metadata     Json?
+  createdAt    DateTime     @default(now())
+
+  order Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actor AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@index([type, createdAt])
 }

@@ -7,6 +7,7 @@ import { AppError, badRequest, conflict, notFound } from '../common/errors.js';
 import { runIdempotent } from '../common/idempotency.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
+import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
 
 /**
  * Packing (R10 M).
@@ -151,6 +152,19 @@ export const packingRoutes: FastifyPluginAsync = async (app) => {
           after: { status: 'PACKING', ...sum },
           ip: request.ip,
         });
+
+        await recordOrderEvent(tx, {
+          orderId: order.id,
+          type: ORDER_EVENT_TYPES.PACKING_DISPATCHED,
+          actorId: actor.id,
+          actorRole: actor.role,
+          resourceType: 'Order',
+          resourceId: order.id,
+          quantity: sum.passedQuantity,
+          fromStatus: 'QC_DONE',
+          toStatus: 'PACKING',
+        });
+
         return { orderId: order.id, orderNo: order.orderNo, status: 'PACKING' };
       });
 
@@ -274,6 +288,17 @@ export const packingRoutes: FastifyPluginAsync = async (app) => {
             after: { ...sum, packedQuantity, remainingQuantity: Math.max(0, sum.passedQuantity - packedQuantity) },
             metadata: { orderId: order.id, orderNo: order.orderNo },
             ip: request.ip,
+          });
+
+          await recordOrderEvent(tx, {
+            orderId: order.id,
+            type: ORDER_EVENT_TYPES.PACKING_RECORDED,
+            actorId: actor.id,
+            actorRole: actor.role,
+            resourceType: 'PackingRecord',
+            resourceId: record.id,
+            quantity: record.quantity,
+            metadata: { packedQuantity, remainingQuantity: Math.max(0, sum.passedQuantity - packedQuantity) },
           });
 
           return {

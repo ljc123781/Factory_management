@@ -6,6 +6,7 @@ import { prisma } from '../common/db.js';
 import { AppError, badRequest, conflict, notFound } from '../common/errors.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
+import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
 
 /**
  * Quality inspection (R09 M).
@@ -184,6 +185,19 @@ export const inspectionRoutes: FastifyPluginAsync = async (app) => {
           after: serializeInspection(inspection),
         });
 
+        await recordOrderEvent(tx, {
+          orderId: params.orderId,
+          type: ORDER_EVENT_TYPES.QC_DISPATCHED,
+          actorId: actor.id,
+          actorRole: actor.role,
+          resourceType: 'Inspection',
+          resourceId: inspection.id,
+          quantity: inspection.quantity,
+          fromStatus: 'IN_PRODUCTION',
+          toStatus: 'PENDING_QC',
+          metadata: { productionOrderId: inspection.productionOrder.id },
+        });
+
         return inspection;
       });
 
@@ -265,7 +279,7 @@ export const inspectionRoutes: FastifyPluginAsync = async (app) => {
           );
         }
 
-        await tx.inspectionResult.create({
+        const result = await tx.inspectionResult.create({
           data: {
             inspectionId: params.id,
             inspectedQuantity: body.inspectedQuantity,
@@ -290,6 +304,21 @@ export const inspectionRoutes: FastifyPluginAsync = async (app) => {
           requestId: request.id,
           result: 'SUCCESS',
           after: serializeInspection(updated),
+        });
+
+        await recordOrderEvent(tx, {
+          orderId: updated.orderId,
+          type: ORDER_EVENT_TYPES.QC_RECORDED,
+          actorId: actor.id,
+          actorRole: actor.role,
+          resourceType: 'InspectionResult',
+          resourceId: result.id,
+          quantity: body.inspectedQuantity,
+          metadata: {
+            inspectionId: params.id,
+            qualifiedQuantity: body.qualifiedQuantity,
+            unqualifiedQuantity: body.unqualifiedQuantity,
+          },
         });
 
         return updated;
@@ -369,6 +398,19 @@ export const inspectionRoutes: FastifyPluginAsync = async (app) => {
           result: 'SUCCESS',
           before: { status: existing.status, passedQuantity: existing.passedQuantity },
           after: { status: 'PASSED', passedQuantity: updated.passedQuantity, decision: 'PASS' },
+        });
+
+        await recordOrderEvent(tx, {
+          orderId: existing.orderId,
+          type: ORDER_EVENT_TYPES.QC_PASSED,
+          actorId: actor.id,
+          actorRole: actor.role,
+          resourceType: 'Inspection',
+          resourceId: params.id,
+          quantity: updated.passedQuantity,
+          fromStatus: 'PENDING_QC',
+          toStatus: 'QC_DONE',
+          metadata: { qualifiedQuantity: existing.result.qualifiedQuantity },
         });
 
         return { data: serializeInspection(updated), replayed: false };

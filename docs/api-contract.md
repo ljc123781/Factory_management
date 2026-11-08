@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v0.6（2026-11-08，T21 发货触发与登记）
+版本：v0.7（2026-11-08，T22 订单状态投影、事件与时间线）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -200,7 +200,82 @@
 
 ### GET /api/v1/orders/:id/operation-summary
 
-返回订单状态、逐明细 `{ itemId, ordered, purchased, arrived, produced, passed, packed, shipped }` 与 `allowedActions`。`purchased` 按采购单累计、`arrived` 按到货记录累计、`produced` 按生产反馈累计；其余模块累计值暂为 0。`PENDING_PURCHASE` 返回 `["CREATE_PURCHASE"]`，`PURCHASING` 且尚未全部到货时返回 `["RECEIVE_PURCHASE"]`，采购到齐且无生产任务时返回 `["DISPATCH_PRODUCTION"]`，下发生产后返回 `[]`。
+返回订单状态、逐明细 `{ itemId, ordered, purchased, arrived, produced, passed, packed, shipped }` 与 `allowedActions`。累计值全部取自业务记录：采购按采购单、到货按到货记录、生产按有效反馈、质检按已放行量、包装按包装记录、发货按发货记录。`allowedActions` 由 `backend/src/orders/state.ts` 的后端策略统一计算，前端不得自行推断。
+
+动作与状态对应：
+
+| 动作 | 前置状态与条件 |
+| --- | --- |
+| `CREATE_PURCHASE` | `PENDING_PURCHASE` |
+| `RECEIVE_PURCHASE` | `PURCHASING` 且尚未全部到货 |
+| `DISPATCH_PRODUCTION` | 已全部到货、尚未下发生产 |
+| `DISPATCH_QC` | `IN_PRODUCTION` 且生产任务已完工 |
+| `DECIDE_QC` | `PENDING_QC` 且品控已录入结果 |
+| `DISPATCH_PACKING` | `QC_DONE` 且已放行量大于 0 |
+| `TRIGGER_SHIPMENT` | `PACKING` 且已包装量大于 0 |
+
+### GET /api/v1/orders/:id/timeline
+
+仅管理员；返回订单摘要、按时间升序的事件流与九阶段投影。事件来自业务事务内写入的 `OrderEvent`，不是按当前状态伪造。
+
+```json
+{
+  "data": {
+    "order": {
+      "id": "uuid",
+      "orderNo": "ORD-20261108-0011",
+      "status": "COMPLETED",
+      "customerName": "A15客户683605",
+      "dueDate": "2026-12-28T00:00:00.000Z",
+      "createdAt": "2026-11-08T07:03:23.454Z"
+    },
+    "events": [
+      {
+        "id": "uuid",
+        "type": "ORDER_CREATED",
+        "actor": {
+          "id": "uuid",
+          "name": "系统管理员",
+          "email": "admin@factory.local",
+          "role": "ADMIN"
+        },
+        "resourceType": "Order",
+        "resourceId": "uuid",
+        "quantity": 100,
+        "fromStatus": null,
+        "toStatus": "PENDING_PURCHASE",
+        "metadata": { "orderNo": "ORD-20261108-0011" },
+        "createdAt": "2026-11-08T07:03:23.454Z"
+      }
+    ],
+    "stages": [
+      {
+        "key": "ORDER",
+        "label": "订单创建",
+        "state": "DONE",
+        "completedAt": "2026-11-08T07:03:23.454Z",
+        "note": null
+      },
+      {
+        "key": "ELECTROPLATING",
+        "label": "电镀",
+        "state": "NOT_APPLICABLE",
+        "completedAt": null,
+        "note": "M 版本不启用电镀工序"
+      }
+    ]
+  }
+}
+```
+
+- 阶段固定九项，顺序为 `ORDER`、`PURCHASE`、`ARRIVAL`、`PRODUCTION`、`QC`、`PACKING`、`SHIPPING`、`COMPLETED`、`ELECTROPLATING`；状态为 `PENDING` / `ACTIVE` / `DONE` / `NOT_APPLICABLE`。
+- `ELECTROPLATING` 在 M 版恒为 `NOT_APPLICABLE`，且事件流中不会出现任何电镀类型事件。
+- 事件类型：`ORDER_CREATED`、`PURCHASE_CREATED`、`ARRIVAL_RECORDED`、`PRODUCTION_DISPATCHED`、`PRODUCTION_REPORTED`、`QC_DISPATCHED`、`QC_RECORDED`、`QC_PASSED`、`PACKING_DISPATCHED`、`PACKING_RECORDED`、`SHIPMENT_TRIGGERED`、`SHIPMENT_RECORDED`、`ORDER_COMPLETED`。
+- 非管理员 403；订单不存在 404。
+
+### PATCH /api/v1/orders/:id
+
+M 版不提供通用状态修改，也不支持撤销/删除。管理员调用同样返回 `409 STATUS_CHANGE_NOT_ALLOWED`，状态只能由采购、到货、生产、质检、包装、发货等业务动作推进。
 
 ### 订单错误码
 
@@ -211,6 +286,7 @@
 | 400 | `INVALID_PART` | 产品不存在或已停用 |
 | 403 | `FORBIDDEN` | 非管理员 |
 | 404 | `NOT_FOUND` | 订单不存在 |
+| 409 | `STATUS_CHANGE_NOT_ALLOWED` | 尝试用 PATCH 直接改状态或撤销 |
 
 ## 采购单（R04，M 版一单一采购）
 
@@ -590,4 +666,6 @@
 | `ORDER_NOT_SHIPPABLE` / `SHIPMENT_ALREADY_TRIGGERED` / `NOTHING_TO_SHIP` | 包装未完成 / 重复触发发货 / 可发量为 0 |
 | `SHIPMENT_NOT_TRIGGERED` / `SHIPMENT_EXCEEDS_REMAINING` | 未触发就发货 / 发货超过可发量 |
 | `ORDER_ALREADY_COMPLETED` | 订单完成后继续发货 |
+| `STATUS_CHANGE_NOT_ALLOWED` | 直接 PATCH 改状态或撤销（T22） |
+| `INVALID_STATUS_TRANSITION` | 业务动作绕过集中状态机（T22 内部守卫） |
 | `INTERNAL_ERROR` | 未预期服务端错误 |

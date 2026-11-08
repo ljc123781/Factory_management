@@ -7,6 +7,7 @@ import { AppError, badRequest, conflict, notFound } from '../common/errors.js';
 import { runIdempotent } from '../common/idempotency.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
+import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
 
 /**
  * Shipping (R11 M).
@@ -163,6 +164,19 @@ export const shipmentRoutes: FastifyPluginAsync = async (app) => {
           after: { status: 'SHIPPING', ...sum },
           ip: request.ip,
         });
+
+        await recordOrderEvent(tx, {
+          orderId: order.id,
+          type: ORDER_EVENT_TYPES.SHIPMENT_TRIGGERED,
+          actorId: actor.id,
+          actorRole: actor.role,
+          resourceType: 'Order',
+          resourceId: order.id,
+          quantity: sum.packedQuantity,
+          fromStatus: 'PACKING',
+          toStatus: 'SHIPPING',
+        });
+
         return { orderId: order.id, orderNo: order.orderNo, status: 'SHIPPING' };
       });
 
@@ -303,6 +317,17 @@ export const shipmentRoutes: FastifyPluginAsync = async (app) => {
             ip: request.ip,
           });
 
+          await recordOrderEvent(tx, {
+            orderId: order.id,
+            type: ORDER_EVENT_TYPES.SHIPMENT_RECORDED,
+            actorId: actor.id,
+            actorRole: actor.role,
+            resourceType: 'Shipment',
+            resourceId: shipment.id,
+            quantity: shipment.quantity,
+            metadata: { shippedQuantity: sum.shippedQuantity + shipment.quantity },
+          });
+
           const shippedQuantity = sum.shippedQuantity + shipment.quantity;
           const orderStatus = shippedQuantity >= sum.orderedQuantity ? 'COMPLETED' : 'SHIPPING';
           if (orderStatus === 'COMPLETED') {
@@ -317,6 +342,18 @@ export const shipmentRoutes: FastifyPluginAsync = async (app) => {
               before: { status: order.status, shippedQuantity: sum.shippedQuantity },
               after: { status: 'COMPLETED', shippedQuantity },
               ip: request.ip,
+            });
+
+            await recordOrderEvent(tx, {
+              orderId: order.id,
+              type: ORDER_EVENT_TYPES.ORDER_COMPLETED,
+              actorId: actor.id,
+              actorRole: actor.role,
+              resourceType: 'Order',
+              resourceId: order.id,
+              quantity: shippedQuantity,
+              fromStatus: 'SHIPPING',
+              toStatus: 'COMPLETED',
             });
           }
 

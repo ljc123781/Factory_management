@@ -1,7 +1,7 @@
 # 数据字典（身份、主数据、订单、生产、质检、包装与发货）
 
-版本：v0.6（2026-11-08，T21）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货。库存等表在后续任务追加。
+版本：v0.7（2026-11-08，T22 订单事件与时间线）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R16 订单事件。库存等表在后续任务追加。
 
 ## 约定
 
@@ -153,6 +153,29 @@
 `PENDING_PURCHASE → PURCHASING → IN_PRODUCTION → PENDING_QC → QC_DONE → PACKING → SHIPPING → COMPLETED`
 
 状态只由业务动作推动，不提供通用 `PATCH status`；每次动作仍需按数量闸门和角色重新校验。M 阶段不实现 `PARTIAL_ARRIVED` 等 F 分支。
+
+### OrderEvent（订单事件）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `orderId` | text | 外键 → Order，`onDelete: Cascade` |
+| `type` | text | 事件类型，见下表 |
+| `actorId` | text? | 操作账号 → AdminUser，`onDelete: SetNull` |
+| `actorRole` | enum? | 操作时角色快照 |
+| `resourceType` / `resourceId` | text | 实际业务资源类型与 ID，不用订单 ID 冒充 |
+| `quantity` | integer? | 与事件相关的数量 |
+| `fromStatus` / `toStatus` | enum? | 本次动作造成的状态迁移 |
+| `metadata` | json? | 单号、累计值等辅助信息；不存密码/令牌 |
+| `createdAt` | timestamp | 事件发生时间（业务事务内） |
+
+索引：`(orderId, createdAt)`、`(type, createdAt)`。事件只追加，不提供修改/删除接口；历史订单在 T22 之前没有事件，不做伪造回填。
+
+事件类型：`ORDER_CREATED`、`PURCHASE_CREATED`、`ARRIVAL_RECORDED`、`PRODUCTION_DISPATCHED`、`PRODUCTION_REPORTED`、`QC_DISPATCHED`、`QC_RECORDED`、`QC_PASSED`、`PACKING_DISPATCHED`、`PACKING_RECORDED`、`SHIPMENT_TRIGGERED`、`SHIPMENT_RECORDED`、`ORDER_COMPLETED`。M 版没有电镀事件。
+
+### 时间线投影
+
+时间线不是独立事实表，而是 `Order.status + 业务记录累计 + OrderEvent` 的只读投影。九阶段顺序固定为 `ORDER → PURCHASE → ARRIVAL → PRODUCTION → QC → PACKING → SHIPPING → COMPLETED → ELECTROPLATING`；`ELECTROPLATING` 恒为 `NOT_APPLICABLE`，不生成完成事件。阶段状态不依赖前端中文标签。
 
 ## 采购
 

@@ -6,6 +6,9 @@ import { AppError, badRequest, notFound } from '../common/errors.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
 import { nextOrderNo, shanghaiDateKey } from '../orders/order-number.js';
+import { deriveAllowedActions } from '../orders/state.js';
+import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
+import { buildOrderStages } from '../orders/timeline.js';
 
 /**
  * Order creation and read APIs (R03 M).
@@ -175,6 +178,18 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         after: serializeOrder(order),
       });
 
+      await recordOrderEvent(tx, {
+        orderId: order.id,
+        type: ORDER_EVENT_TYPES.ORDER_CREATED,
+        actorId: actor.id,
+        actorRole: actor.role,
+        resourceType: 'Order',
+        resourceId: order.id,
+        quantity: order.items[0]?.quantity ?? null,
+        toStatus: 'PENDING_PURCHASE',
+        metadata: { orderNo: order.orderNo, customerName: order.customerName },
+      });
+
       return order;
     });
 
@@ -244,6 +259,104 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       },
     };
   });
+
+  app.patch('/api/v1/orders/:id', { preHandler: [requireRole('ADMIN')] }, async () => {
+    throw new AppError(
+      'STATUS_CHANGE_NOT_ALLOWED',
+      409,
+      '订单状态不能直接修改，请通过采购、生产、质检、包装、发货等业务动作推进',
+    );
+  });
+
+  app.get(
+    '/api/v1/orders/:id/timeline',
+    { preHandler: [requireRole('ADMIN')] },
+    async (request) => {
+      const params = z.object({ id: uuidSchema }).parse(request.params);
+      const order = await prisma.order.findUnique({
+        where: { id: params.id },
+        include: {
+          items: true,
+          events: {
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            include: { actor: { select: { id: true, name: true, email: true, role: true } } },
+          },
+          purchaseOrders: {
+            include: { items: { include: { arrivals: { select: { quantity: true } } } } },
+          },
+          productionOrders: {
+            include: { feedbacks: { select: { quantity: true } } },
+          },
+          inspections: { select: { status: true, passedQuantity: true } },
+          packingRecords: { select: { quantity: true } },
+          shipments: { select: { quantity: true } },
+        },
+      });
+      if (!order) throw notFound('订单不存在');
+
+      const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+      const purchasedTotal = sum(
+        order.purchaseOrders.flatMap((purchase) => purchase.items.map((item) => item.quantity)),
+      );
+      const arrivedTotal = sum(
+        order.purchaseOrders.flatMap((purchase) =>
+          purchase.items.map((item) => sum(item.arrivals.map((arrival) => arrival.quantity))),
+        ),
+      );
+      const producedTotal = sum(
+        order.productionOrders.map((task) => sum(task.feedbacks.map((feedback) => feedback.quantity))),
+      );
+      const passedTotal = sum(order.inspections.map((inspection) => inspection.passedQuantity));
+      const packedTotal = sum(order.packingRecords.map((record) => record.quantity));
+      const shippedTotal = sum(order.shipments.map((record) => record.quantity));
+      const orderedTotal = sum(order.items.map((item) => item.quantity));
+      const productionComplete =
+        order.productionOrders.length > 0 &&
+        order.productionOrders.every((task) => {
+          const completed = sum(task.feedbacks.map((feedback) => feedback.quantity));
+          return task.status === 'COMPLETED' && completed === task.quantity;
+        });
+
+      return {
+        data: {
+          order: {
+            id: order.id,
+            orderNo: order.orderNo,
+            status: order.status,
+            customerName: order.customerName,
+            dueDate: order.dueDate.toISOString(),
+            createdAt: order.createdAt.toISOString(),
+          },
+          events: order.events.map((event) => ({
+            id: event.id,
+            type: event.type,
+            actor: event.actor ? { id: event.actor.id, name: event.actor.name, email: event.actor.email, role: event.actor.role } : null,
+            resourceType: event.resourceType,
+            resourceId: event.resourceId,
+            quantity: event.quantity,
+            fromStatus: event.fromStatus,
+            toStatus: event.toStatus,
+            metadata: event.metadata,
+            createdAt: event.createdAt.toISOString(),
+          })),
+          stages: buildOrderStages(
+            order.status,
+            {
+              orderedTotal,
+              purchasedTotal,
+              arrivedTotal,
+              producedTotal,
+              passedTotal,
+              packedTotal,
+              shippedTotal,
+              productionComplete,
+            },
+            order.events.map((event) => ({ type: event.type, createdAt: event.createdAt })),
+          ),
+        },
+      };
+    },
+  );
 
   app.get(
     '/api/v1/orders/:id/operation-summary',
@@ -331,40 +444,22 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       }));
       const purchasedTotal = [...purchasedByItem.values()].reduce((sum, value) => sum + value, 0);
       const arrivedTotal = [...arrivedByItem.values()].reduce((sum, value) => sum + value, 0);
-      const allowedActions: string[] = [];
-      if (order.status === 'PENDING_PURCHASE') {
-        allowedActions.push('CREATE_PURCHASE');
-      } else if (order.status === 'PURCHASING') {
-        if (arrivedTotal < purchasedTotal) {
-          allowedActions.push('RECEIVE_PURCHASE');
-        } else if (purchasedTotal > 0 && order.productionOrders.length === 0) {
-          allowedActions.push('DISPATCH_PRODUCTION');
-        }
-      } else if (order.status === 'IN_PRODUCTION') {
-        const productionComplete =
-          order.productionOrders.length > 0 &&
-          order.productionOrders.every((task) => {
-            const completed = task.feedbacks.reduce((sum, feedback) => sum + feedback.quantity, 0);
-            return task.status === 'COMPLETED' && completed === task.quantity;
-          });
-        if (productionComplete && order.inspections.length === 0) {
-          allowedActions.push('DISPATCH_QC');
-        }
-      } else if (order.status === 'PENDING_QC') {
-        if (order.inspections.some((inspection) => inspection.status === 'RECORDED')) {
-          allowedActions.push('DECIDE_QC');
-        }
-      } else if (order.status === 'QC_DONE') {
-        const passedTotal = [...passedByItem.values()].reduce((sum, value) => sum + value, 0);
-        if (passedTotal > 0 && order.packingRecords.length === 0) {
-          allowedActions.push('DISPATCH_PACKING');
-        }
-      } else if (order.status === 'PACKING') {
-        const packedTotal = [...packedByItem.values()].reduce((sum, value) => sum + value, 0);
-        if (packedTotal > 0) {
-          allowedActions.push('TRIGGER_SHIPMENT');
-        }
-      }
+      const passedTotal = [...passedByItem.values()].reduce((sum, value) => sum + value, 0);
+      const packedTotal = [...packedByItem.values()].reduce((sum, value) => sum + value, 0);
+      const productionComplete =
+        order.productionOrders.length > 0 &&
+        order.productionOrders.every((task) => {
+          const completed = task.feedbacks.reduce((sum, feedback) => sum + feedback.quantity, 0);
+          return task.status === 'COMPLETED' && completed === task.quantity;
+        });
+      const allowedActions = deriveAllowedActions(order.status, {
+        purchasedTotal,
+        arrivedTotal,
+        productionComplete,
+        inspectionRecorded: order.inspections.some((inspection) => inspection.status === 'RECORDED'),
+        passedTotal,
+        packedTotal,
+      });
 
       return {
         data: {
