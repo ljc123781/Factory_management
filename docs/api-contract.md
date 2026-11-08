@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v0.7（2026-11-08，T22 订单状态投影、事件与时间线）
+版本：v0.8（2026-11-08，T24 手工库存）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -636,6 +636,58 @@ M 版不提供通用状态修改，也不支持撤销/删除。管理员调用�
 | 409 | `ORDER_ALREADY_COMPLETED` | 订单完成后继续发货 |
 | 409 | `SHIPMENT_EXCEEDS_REMAINING` | 本次数量超过可发货量 |
 
+## 库存（R13/R14，M 版手工维护）
+
+库存只由管理员手工增减；到货、生产、包装、发货不自动改库存，也不做预占或预警。数量始终为非负整数，全部接口仅 ADMIN 可访问。
+
+### GET /api/v1/inventory/parts
+
+- 查询参数：`page`、`pageSize`（1–100，默认 20）、`search`（名称/规格/编码，忽略大小写）。
+- 返回所有启用且未删除的配件，左连接库存；无库存行时 `inventoryId=null`、`quantity=0`、`version=0`、`updatedAt=null`。
+- 排序：名称、编码升序。响应 `{ data: [...], pagination }`。
+
+### GET /api/v1/inventory/products
+
+- 查询参数同上；搜索名称/规格/`productKey`。
+- 返回已有成品库存，含 `sourceOrder: { id, orderNo } | null`；按更新时间倒序、productKey 升序。
+
+### POST /api/v1/inventory/parts/adjust
+
+- 必须携带 `Idempotency-Key`，否则 `400 IDEMPOTENCY_KEY_REQUIRED`。
+- 请求体：`{ partId: uuid, delta: 非零整数, reason: string（1–200） }`。
+- 首次建账只允许 `delta > 0`；无库存时负向调整返回 `409 STOCK_NOT_FOUND`。
+- 调整后为负返回 `409 STOCK_INSUFFICIENT`，库存与流水均不变。
+- 成功 200：`{ data: { inventoryId, partId, before, delta, after, logId }, requestId }`。
+- 同键同体重放首次结果；同键异体 `409 IDEMPOTENCY_KEY_REUSED`。
+
+### POST /api/v1/inventory/products/adjust
+
+- 必须携带 `Idempotency-Key`。
+- 请求体：`{ productKey?: string, productName?: string, productSpec?: string, sourceOrderId?: uuid|null, delta: 非零整数, reason: string（1–200） }`。
+- `productKey` 可省略，但此时必须提供 `productName`；系统用规范化名称+规格派生 `AUTO-<sha256 前 24 位>`，并发首建收敛到同一身份。
+- 首次负向 `409 STOCK_NOT_FOUND`；不足 `409 STOCK_INSUFFICIENT`。
+- `sourceOrderId` 不存在时 `400 SOURCE_ORDER_NOT_FOUND`。
+- 成功 200：`{ data: { inventoryId, productKey, before, delta, after, logId }, requestId }`。
+
+### GET /api/v1/inventory/parts/:id/logs
+
+### GET /api/v1/inventory/products/:id/logs
+
+- 按盘点 ID 查流水，倒序分页，默认 20 条；不存在返回 404。
+- 每条含 `before/delta/after/reason/sourceOrderId/idempotencyKey/createdAt/actor{id,name,email}`。
+
+### 库存错误码
+
+| 状态 | code | 场景 |
+| --- | --- | --- |
+| 400 | `IDEMPOTENCY_KEY_REQUIRED` | 调整缺少幂等键 |
+| 400 | `SOURCE_ORDER_NOT_FOUND` | 成品来源订单不存在 |
+| 403 | `FORBIDDEN` | 非管理员访问 |
+| 404 | `NOT_FOUND` | 库存或流水不存在 |
+| 409 | `STOCK_NOT_FOUND` | 首次负向调整，尚无库存身份 |
+| 409 | `STOCK_INSUFFICIENT` | 调整后数量为负 |
+| 409 | `IDEMPOTENCY_KEY_REUSED` | 同键不同请求体 |
+
 ## 错误码索引（当前）
 
 | code | 含义 |
@@ -668,4 +720,6 @@ M 版不提供通用状态修改，也不支持撤销/删除。管理员调用�
 | `ORDER_ALREADY_COMPLETED` | 订单完成后继续发货 |
 | `STATUS_CHANGE_NOT_ALLOWED` | 直接 PATCH 改状态或撤销（T22） |
 | `INVALID_STATUS_TRANSITION` | 业务动作绕过集中状态机（T22 内部守卫） |
+| `STOCK_NOT_FOUND` / `STOCK_INSUFFICIENT` | 首次负向调整无库存身份 / 调整后为负 |
+| `SOURCE_ORDER_NOT_FOUND` | 成品库存引用的来源订单不存在 |
 | `INTERNAL_ERROR` | 未预期服务端错误 |

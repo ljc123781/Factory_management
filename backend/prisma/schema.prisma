@@ -74,6 +74,14 @@ enum QualityDecision {
   SCRAP
 }
 
+/// Manual inventory is split into raw material parts and finished products.
+/// There is deliberately no automatic stock movement from arrivals, production,
+/// packing or shipping in the M scope.
+enum InventoryKind {
+  PART
+  PRODUCT
+}
+
 /// A department is the unit used for object-level authorization (a production
 /// user may only act on tasks of their own department). Categories mirror the
 /// four site roles; ADMIN has no department.
@@ -174,6 +182,9 @@ model Part {
 
   productionSourceOrders ProductionOrder[] @relation("ProductionSourcePart")
 
+  inventory     PartInventory?
+  inventoryLogs InventoryLog[]
+
   @@unique([name, spec])
   @@index([active, deletedAt])
   @@index([name])
@@ -207,9 +218,10 @@ model Order {
 
   inspections Inspection[]
 
-  packingRecords PackingRecord[]
-  shipments      Shipment[]
-  events         OrderEvent[]
+  packingRecords     PackingRecord[]
+  shipments          Shipment[]
+  events             OrderEvent[]
+  productInventories ProductInventory[] @relation("ProductInventorySource")
 
   @@index([status, createdAt])
   @@index([customerId, createdAt])
@@ -249,19 +261,19 @@ model OrderItem {
 /// change must not rewrite the historical purchase. The unique `orderId` is the
 /// database-level guarantee that retries cannot create a second purchase.
 model PurchaseOrder {
-  id                String         @id @default(uuid())
-  purchaseNo        String         @unique
-  orderId           String         @unique
-  supplierId        String
-  supplierCode      String
-  supplierName      String
-  supplierContact   String?
-  supplierPhone     String?
-  status            PurchaseStatus @default(ORDERED)
-  remark            String?
-  createdById       String
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
+  id              String         @id @default(uuid())
+  purchaseNo      String         @unique
+  orderId         String         @unique
+  supplierId      String
+  supplierCode    String
+  supplierName    String
+  supplierContact String?
+  supplierPhone   String?
+  status          PurchaseStatus @default(ORDERED)
+  remark          String?
+  createdById     String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   order     Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
   supplier  Supplier       @relation(fields: [supplierId], references: [id], onDelete: Restrict)
@@ -341,11 +353,11 @@ model ProductionOrder {
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 
-  order      Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  orderItem  OrderItem  @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
-  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  sourcePart Part?      @relation("ProductionSourcePart", fields: [sourcePartId], references: [id], onDelete: Restrict)
-  createdBy  AdminUser  @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  order      Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  orderItem  OrderItem            @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  department Department           @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  sourcePart Part?                @relation("ProductionSourcePart", fields: [sourcePartId], references: [id], onDelete: Restrict)
+  createdBy  AdminUser            @relation(fields: [createdById], references: [id], onDelete: Restrict)
   feedbacks  ProductionFeedback[]
   inspection Inspection?
 
@@ -376,24 +388,24 @@ model ProductionFeedback {
 /// dispatches the inspectable quantity; QC records quantities; the administrator
 /// decides. passedQuantity is the only quantity packing may consume.
 model Inspection {
-  id                 String            @id @default(uuid())
-  orderId            String
-  productionOrderId  String            @unique
-  quantity           Int
-  passedQuantity     Int               @default(0)
-  status             InspectionStatus  @default(PENDING)
-  decision           QualityDecision?
-  note               String?
-  createdById        String
-  decidedById        String?
-  decidedAt          DateTime?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
+  id                String           @id @default(uuid())
+  orderId           String
+  productionOrderId String           @unique
+  quantity          Int
+  passedQuantity    Int              @default(0)
+  status            InspectionStatus @default(PENDING)
+  decision          QualityDecision?
+  note              String?
+  createdById       String
+  decidedById       String?
+  decidedAt         DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
-  order           Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  productionOrder ProductionOrder    @relation(fields: [productionOrderId], references: [id], onDelete: Restrict)
-  createdBy       AdminUser          @relation("InspectionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  decidedBy       AdminUser?         @relation("InspectionDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  order           Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  productionOrder ProductionOrder   @relation(fields: [productionOrderId], references: [id], onDelete: Restrict)
+  createdBy       AdminUser         @relation("InspectionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  decidedBy       AdminUser?        @relation("InspectionDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
   result          InspectionResult?
 
   @@index([status, createdAt])
@@ -495,13 +507,14 @@ model AdminUser {
   productionOrders    ProductionOrder[]
   productionFeedbacks ProductionFeedback[]
 
-  inspectionsCreated   Inspection[]        @relation("InspectionCreatedBy")
-  inspectionsDecided   Inspection[]        @relation("InspectionDecidedBy")
-  inspectionResults    InspectionResult[]  @relation("InspectionRecordedBy")
+  inspectionsCreated Inspection[]       @relation("InspectionCreatedBy")
+  inspectionsDecided Inspection[]       @relation("InspectionDecidedBy")
+  inspectionResults  InspectionResult[] @relation("InspectionRecordedBy")
 
   packingRecords PackingRecord[] @relation("PackingPackedBy")
   shipments      Shipment[]      @relation("ShipmentShippedBy")
   orderEvents    OrderEvent[]
+  inventoryLogs  InventoryLog[]
 
   @@index([role, active])
   @@index([departmentId])
@@ -567,6 +580,77 @@ model AuditLog {
   @@index([resourceType, resourceId, createdAt])
   @@index([actorId, createdAt])
   @@index([createdAt])
+}
+
+/// Current stock for one raw-material part. Quantity is non-negative and every
+/// change is paired with an InventoryLog row in the same transaction.
+model PartInventory {
+  id        String   @id @default(uuid())
+  partId    String   @unique
+  quantity  Int      @default(0)
+  version   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  part Part           @relation(fields: [partId], references: [id], onDelete: Restrict)
+  logs InventoryLog[] @relation("PartInventoryLogs")
+
+  @@index([quantity])
+}
+
+/// Current stock for a finished product. `productKey` is the stable identity;
+/// name and specification are snapshots so a later rename does not rewrite the
+/// ledger. Source order is optional and only records where the stock came from.
+model ProductInventory {
+  id            String   @id @default(uuid())
+  productKey    String   @unique
+  productName   String
+  productSpec   String   @default("")
+  sourceOrderId String?
+  quantity      Int      @default(0)
+  version       Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sourceOrder Order?         @relation("ProductInventorySource", fields: [sourceOrderId], references: [id], onDelete: SetNull)
+  logs        InventoryLog[] @relation("ProductInventoryLogs")
+
+  @@index([productName])
+  @@index([quantity])
+  @@index([sourceOrderId])
+}
+
+/// Append-only inventory ledger. `before`/`delta`/`after` and the actor are
+/// snapshots, so the history remains readable even if master data changes.
+model InventoryLog {
+  id                 String        @id @default(uuid())
+  kind               InventoryKind
+  partInventoryId    String?
+  productInventoryId String?
+  partId             String?
+  productKey         String?
+  productName        String
+  productSpec        String        @default("")
+  sourceOrderId      String?
+  before             Int
+  delta              Int
+  after              Int
+  reason             String
+  actorId            String
+  actorRole          Role
+  idempotencyKey     String?
+  createdAt          DateTime      @default(now())
+
+  partInventory    PartInventory?    @relation("PartInventoryLogs", fields: [partInventoryId], references: [id], onDelete: Restrict)
+  productInventory ProductInventory? @relation("ProductInventoryLogs", fields: [productInventoryId], references: [id], onDelete: Restrict)
+  part             Part?             @relation(fields: [partId], references: [id], onDelete: SetNull)
+  actor            AdminUser         @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([kind, createdAt])
+  @@index([partInventoryId, createdAt])
+  @@index([productInventoryId, createdAt])
+  @@index([partId, createdAt])
+  @@index([idempotencyKey])
 }
 
 /// Append-only business timeline for an order. Every state-changing action

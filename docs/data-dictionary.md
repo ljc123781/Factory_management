@@ -1,7 +1,7 @@
-# 数据字典（身份、主数据、订单、生产、质检、包装与发货）
+# 数据字典（身份、主数据、订单、生产、质检、包装、发货与库存）
 
-版本：v0.7（2026-11-08，T22 订单事件与时间线）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R16 订单事件。库存等表在后续任务追加。
+版本：v0.8（2026-11-08，T24 手工库存）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件。
 
 ## 约定
 
@@ -355,6 +355,56 @@ min(SUM(passedQuantity) - SUM(shipment.quantity),
 
 足量发货后订单自动 `COMPLETED`，写 `order.complete` 审计；不单独做签收状态。
 
+## 库存（R13/R14）
+
+库存只由管理员手工调整；到货、生产、包装、发货不写这三张表。库存当前值一张行，流水只追加，不修改或删除。
+
+### PartInventory（配件库存）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `partId` | uuid | 配件主数据；唯一，一个配件最多一行库存 |
+| `quantity` | int | 当前数量，默认 0，数据库 CHECK 非负 |
+| `version` | int | 每次成功调整 +1，供审计对照 |
+| `createdAt` / `updatedAt` | timestamp | 建账与最近变动时间 |
+
+索引：`(partId)` 唯一、`(quantity)`。删除配件受 `Restrict` 保护。
+
+### ProductInventory（成品库存）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `productKey` | text | 成品稳定身份，唯一；可由名称+规格派生 `AUTO-<sha256 前 24 位>` |
+| `productName` / `productSpec` | text | 建账时快照，后续改名不改写流水 |
+| `sourceOrderId` | uuid? | 可选来源订单；订单删除时 `SetNull` |
+| `quantity` | int | 当前数量，非负 |
+| `version` | int | 每次成功调整 +1 |
+
+索引：`(productKey)` 唯一、`(productName)`、`(quantity)`、`(sourceOrderId)`。
+
+### InventoryLog（库存流水）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `kind` | `PART` / `PRODUCT` | 流水类型 |
+| `partInventoryId` / `productInventoryId` | uuid? | 库存行；与 kind 对应，单一 owner |
+| `partId` / `productKey` | text? | 业务身份快照 |
+| `productName` / `productSpec` | text | 名称/规格快照 |
+| `sourceOrderId` | uuid? | 可选来源订单 |
+| `before` / `delta` / `after` | int | 调整前、变动、调整后；`delta != 0` 且 `before + delta = after` |
+| `reason` | text | 管理员填写的原因，非空，≤200 |
+| `actorId` / `actorRole` | uuid / Role | 操作者快照 |
+| `idempotencyKey` | text? | 对应 `IdempotencyRecord`，便于追溯重放 |
+| `createdAt` | timestamp | 发生时间 |
+
+索引：`(kind, createdAt)`、`(partInventoryId, createdAt)`、`(productInventoryId, createdAt)`、`(partId, createdAt)`、`(idempotencyKey)`。约束：`quantity >= 0`、`delta != 0`、`before + delta = after`、单一 owner、`reason` 非空。
+
+### 并发口径
+
+- 已有行用单条条件 `UPDATE ... WHERE quantity + delta >= 0 RETURNING`；未更新到行时区分 `STOCK_INSUFFICIENT` 与 `STOCK_NOT_FOUND`。
+- 无行且正数时用 `INSERT ... ON CONFLICT DO UPDATE ... WHERE quantity + delta >= 0`；并发首建收敛到唯一身份。
+- 库存、流水、审计、幂等记录同事务；失败整体回滚。
+
 ### AuditLog（审计）
 
 | 字段 | 类型 | 说明 |
@@ -392,3 +442,6 @@ min(SUM(passedQuantity) - SUM(shipment.quantity),
 | `20261108051800_t20_packing_checks` | 包装数量 > 0 的 CHECK 约束 |
 | `20261108054535_t21_shipments` | 发货记录表与索引 |
 | `20261108054700_t21_shipment_checks` | 发货数量 > 0 的 CHECK 约束 |
+| `20261108062538_t22_order_events` | 订单事件表、操作者/资源/状态快照与索引 |
+| `20261108072401_t24_inventory` | 配件库存、成品库存、库存流水与枚举 |
+| `20261108072412_t24_inventory_checks` | 非负、变动非零、前后等式、单一 owner、原因非空的 CHECK 约束 |

@@ -1,0 +1,22 @@
+{
+  "startedAt": "2026-11-08T07:59:16.379Z",
+  "partCode": "PRT-A04-845445",
+  "productName": "A18验收成品755242",
+  "checks": {
+    "partStartsAtZero": true,
+    "manualNoticeVisible": true,
+    "adjustModalVisible": true,
+    "partPlus10": true,
+    "partMinus3": true,
+    "partInsufficientRejected": true,
+    "partZeroRejected": true,
+    "partLogRows": true,
+    "partLogBeforeAfter": true,
+    "partLogHasReason": true,
+    "productPlus10": true,
+    "productMinus3": true,
+    "productLogRows": true,
+    "productLogShowsActor": true
+  },
+  "status": "PASS"
+}

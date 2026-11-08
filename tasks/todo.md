@@ -31,8 +31,8 @@
 | T21 | 发货闸门 + A15 | R11 | 已完成 |
 | T22 | 状态机/时间线/动作守卫 + A23 | R16 | 已完成 |
 | T23 | 现场四队列（物流/生产/品控/包装） | R01/R07 | 已完成 |
-| T24 | 库存原子调整 + 首建唯一 + 流水 | R13/R14 | 未开始 |
-| T25 | 幂等/并发测试套件 + A19/A20/A32 | R25 | 未开始 |
+| T24 | 库存原子调整 + 首建唯一 + 流水 | R13/R14 | 已完成 |
+| T25 | 幂等/并发测试套件 + A32 | R25 | 未开始 |
 | T26 | 利润（整数分口径）+ A22 | R15 | 未开始 |
 | T27 | 附件上传下载与鉴权 + A24 | R17 | 未开始 |
 | T28 | 订单 xlsx 导出 + A26 | R19 | 未开始 |
@@ -44,6 +44,19 @@
 | T34 | 干净环境与浏览器闭环 | R26 | 未开始 |
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
+
+## T24：手工库存（已完成）
+
+- [x] `PartInventory`（partId 唯一）、`ProductInventory`（productKey 唯一）、`InventoryLog`（追加流水）模型与关系
+- [x] 迁移 `20261108072401_t24_inventory`、`20261108072412_t24_inventory_checks`；dev/test 均应用（dev 共 21 条）
+- [x] 非负、delta 非零、`before + delta = after`、单一 owner、原因非空的 CHECK 约束
+- [x] 六个 ADMIN 接口：配件/成品列表、配件/成品调整、配件/成品流水
+- [x] 调整全部带 `Idempotency-Key`；同键同体重放、异体 409；首次负向 `STOCK_NOT_FOUND`，不足 `STOCK_INSUFFICIENT`
+- [x] 已有行条件 UPDATE + 首建 `INSERT ... ON CONFLICT DO UPDATE`；库存、流水、审计、幂等同事务
+- [x] 8 项集成测试：列表/搜索、首建、负向、扣减不足、幂等、并发 -7、成品并发首建、权限与流水
+- [x] 管理端 `/admin/inventory`：配件/成品切换、搜索、调整 Modal、流水 Drawer、手工维护提示
+- [x] A18–A20 浏览器证据 6 项通过；截图 4 张；`A18-A20-browser.json` 为 PASS
+- [x] `tests/reports/T24-inventory.md`；API 合同 v0.8、数据字典 v0.8、功能状态 v2.6
 
 ## T23：四个现场队列（已完成）
 
