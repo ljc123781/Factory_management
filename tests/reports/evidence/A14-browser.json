@@ -1,0 +1,141 @@
+{
+  "orderNo": "ORD-20261108-0003",
+  "orderId": "f2bf521f-d989-481c-a12e-ece1e0cc2bd8",
+  "before": {
+    "orderId": "f2bf521f-d989-481c-a12e-ece1e0cc2bd8",
+    "orderNo": "ORD-20261108-0003",
+    "status": "QC_DONE",
+    "customerName": "A14客户466484",
+    "dueDate": "2026-12-14T16:00:00.000Z",
+    "items": [
+      {
+        "orderItemId": "2561f6b2-0ed6-4c48-aa0b-2eabaf5df973",
+        "productCode": "PRT-A14-FG-466484",
+        "productName": "A14成品466484",
+        "productSpec": "成品规格",
+        "orderedQuantity": 100,
+        "passedQuantity": 100,
+        "packedQuantity": 0,
+        "remainingQuantity": 100
+      }
+    ],
+    "packedQuantity": 0,
+    "passedQuantity": 100,
+    "remainingQuantity": 100,
+    "records": []
+  },
+  "after": {
+    "orderId": "f2bf521f-d989-481c-a12e-ece1e0cc2bd8",
+    "orderNo": "ORD-20261108-0003",
+    "status": "PACKING",
+    "customerName": "A14客户466484",
+    "dueDate": "2026-12-14T16:00:00.000Z",
+    "items": [
+      {
+        "orderItemId": "2561f6b2-0ed6-4c48-aa0b-2eabaf5df973",
+        "productCode": "PRT-A14-FG-466484",
+        "productName": "A14成品466484",
+        "productSpec": "成品规格",
+        "orderedQuantity": 100,
+        "passedQuantity": 100,
+        "packedQuantity": 100,
+        "remainingQuantity": 0
+      }
+    ],
+    "packedQuantity": 100,
+    "passedQuantity": 100,
+    "remainingQuantity": 0,
+    "records": [
+      {
+        "id": "98a25e62-500f-4b1f-9817-39a0ebe8d1a3",
+        "quantity": 100,
+        "remark": null,
+        "packedAt": "2026-11-08T05:24:32.508Z",
+        "packedBy": {
+          "id": "d98907c9-91a8-4307-9660-a2cc9c8efe92",
+          "name": "包装专员"
+        }
+      }
+    ]
+  },
+  "overpack": {
+    "code": "PACKING_EXCEEDS_PASSED",
+    "message": "包装数量不能超过已放行未包装数量",
+    "details": {
+      "orderId": "f2bf521f-d989-481c-a12e-ece1e0cc2bd8",
+      "passedQuantity": 100,
+      "packedQuantity": 100,
+      "remainingQuantity": 0,
+      "requested": 1
+    }
+  },
+  "secondOrderPassed": 0,
+  "earlyPackStatus": 409,
+  "results": [
+    {
+      "name": "未下发包装时 API 拒绝",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "管理员订单详情出现下发包装",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "管理员下发包装成功",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "下发后汇总 passed=100 packed=0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "包装现场看到待包装订单",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "打开包装弹窗",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "一次包装 100 件成功",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "包装后累计 100 且剩余 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "包装记录 1 行",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "再包装 1 件被 409 拒绝",
+      "ok": true,
+      "detail": "{\"error\":{\"code\":\"PACKING_EXCEEDS_PASSED\",\"message\":\"包装数量不能超过已放行未包装数量\",\"details\":{\"orderId\":\"f2bf521f-d989-481c-a12e-ece1e0cc2bd8\",\"passedQuantity\":100,\"packedQuantity\":100,\"remainingQuantity\":0,\"requested\":1}},\"requestId\":\"d33716a7-330a-4b08-9af3-94addeceec93\"}"
+    },
+    {
+      "name": "拒绝后累计仍 100",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "未放行质检不增加可包装量",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "未放行订单不能下发包装",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

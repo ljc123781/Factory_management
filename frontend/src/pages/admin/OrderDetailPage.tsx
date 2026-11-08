@@ -29,6 +29,7 @@ import type { OrderDetail, OrderItem } from './orders/types';
 import type { PurchaseOrder } from './purchases/types';
 import type { OrderOperationSummary, ProductionTask } from './production/types';
 import type { Inspection } from './inspections/types';
+import type { PackingSummary } from './packing/types';
 
 export default function OrderDetailPage() {
   const { id = '' } = useParams();
@@ -66,6 +67,11 @@ export default function OrderDetailPage() {
   const inspections = useQuery({
     queryKey: ['inspections', 'order', id],
     queryFn: () => api.get<{ data: Inspection[] }>(`/orders/${id}/inspections`),
+    enabled: Boolean(id),
+  });
+  const packing = useQuery({
+    queryKey: ['packing-summary', id],
+    queryFn: () => api.get<{ data: PackingSummary }>(`/orders/${id}/packing-summary`),
     enabled: Boolean(id),
   });
   const departments = useQuery({
@@ -131,9 +137,25 @@ export default function OrderDetailPage() {
     onSuccess: () => {
       void message.success('已放行，合格数量可供包装');
       invalidateQuality();
+      void queryClient.invalidateQueries({ queryKey: ['packing-summary', id] });
     },
     onError: (error) => {
       void message.error(error instanceof ApiError ? error.message : '放行失败');
+    },
+  });
+
+  const dispatchPacking = useMutation({
+    mutationFn: () => api.post<{ data: { orderId: string; orderNo: string; status: string } }>(
+      `/orders/${id}/dispatch-packing`,
+    ),
+    onSuccess: () => {
+      void message.success('包装任务已下发');
+      void queryClient.invalidateQueries({ queryKey: ['order', id] });
+      void queryClient.invalidateQueries({ queryKey: ['order-summary', id] });
+      void queryClient.invalidateQueries({ queryKey: ['packing-summary', id] });
+    },
+    onError: (error) => {
+      void message.error(error instanceof ApiError ? error.message : '下发包装失败');
     },
   });
 
@@ -173,6 +195,7 @@ export default function OrderDetailPage() {
   const order = query.data?.data;
   const productionTask = production.data?.data[0];
   const inspection = inspections.data?.data[0];
+  const packingInfo = packing.data?.data;
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -337,6 +360,50 @@ export default function OrderDetailPage() {
               </Space>
             ) : (
               <Typography.Text type="secondary">生产任务全部完成后可下发质检。</Typography.Text>
+            )}
+
+            <Divider titlePlacement="start">包装</Divider>
+            {packing.isLoading ? (
+              <Typography.Text type="secondary">加载包装信息…</Typography.Text>
+            ) : packingInfo && (packingInfo.passedQuantity > 0 || packingInfo.records.length > 0) ? (
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space wrap>
+                  <Tag color={packingInfo.remainingQuantity === 0 && packingInfo.packedQuantity > 0 ? 'green' : 'blue'}>
+                    {packingInfo.remainingQuantity === 0 && packingInfo.packedQuantity > 0 ? '已包装' : '包装中'}
+                  </Tag>
+                  <Typography.Text>已放行 {packingInfo.passedQuantity} 件</Typography.Text>
+                  <Typography.Text>已包装 {packingInfo.packedQuantity} 件</Typography.Text>
+                  <Typography.Text strong>剩余 {packingInfo.remainingQuantity} 件</Typography.Text>
+                  {summary.data?.data.allowedActions.includes('DISPATCH_PACKING') ? (
+                    <Button
+                      type="primary"
+                      loading={dispatchPacking.isPending}
+                      onClick={() => dispatchPacking.mutate()}
+                    >
+                      下发包装
+                    </Button>
+                  ) : null}
+                </Space>
+                {packingInfo.records.length > 0 ? (
+                  <Table
+                    rowKey="id"
+                    size="small"
+                    pagination={false}
+                    dataSource={packingInfo.records}
+                    columns={[
+                      { title: '包装时间', dataIndex: 'packedAt', key: 'packedAt', render: (value: string) => formatBusinessDateTime(value) },
+                      { title: '数量', dataIndex: 'quantity', key: 'quantity', width: 100, align: 'right' },
+                      { title: '操作人', key: 'packedBy', render: (_value, record) => record.packedBy.name },
+                      { title: '备注', dataIndex: 'remark', key: 'remark', render: (value: string | null) => value ?? '—' },
+                    ]}
+                  />
+                ) : null}
+                <Typography.Text type="secondary">
+                  包装数量不得超过已放行未包装数量；后台与现场使用同一累计值。
+                </Typography.Text>
+              </Space>
+            ) : (
+              <Typography.Text type="secondary">质检放行后可下发包装任务。</Typography.Text>
             )}
 
             <Divider titlePlacement="start">产品明细</Divider>

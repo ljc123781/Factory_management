@@ -207,6 +207,8 @@ model Order {
 
   inspections Inspection[]
 
+  packingRecords PackingRecord[]
+
   @@index([status, createdAt])
   @@index([customerId, createdAt])
   @@index([dueDate])
@@ -232,6 +234,8 @@ model OrderItem {
   purchaseItems PurchaseItem[]
 
   productionOrder ProductionOrder?
+
+  packingRecords PackingRecord[]
 
   @@index([orderId])
   @@index([partId])
@@ -412,6 +416,27 @@ model InspectionResult {
   @@index([recordedById])
 }
 
+/// One physical packing action. The API enforces the cumulative gate
+/// sum(quantity) <= sum(inspection.passedQuantity) while holding the order row
+/// lock, so concurrent packing requests cannot overshoot the released quantity.
+model PackingRecord {
+  id          String   @id @default(uuid())
+  orderId     String
+  orderItemId String
+  quantity    Int
+  remark      String?
+  packedById  String
+  packedAt    DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  packedBy  AdminUser @relation("PackingPackedBy", fields: [packedById], references: [id], onDelete: Restrict)
+
+  @@index([orderId, packedAt])
+  @@index([packedById])
+}
+
 /// Daily number allocator. The single-row counter is incremented with
 /// INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING inside the order
 /// transaction, so concurrent creates cannot receive the same display number.
@@ -448,6 +473,8 @@ model AdminUser {
   inspectionsCreated   Inspection[]        @relation("InspectionCreatedBy")
   inspectionsDecided   Inspection[]        @relation("InspectionDecidedBy")
   inspectionResults    InspectionResult[]  @relation("InspectionRecordedBy")
+
+  packingRecords PackingRecord[] @relation("PackingPackedBy")
 
   @@index([role, active])
   @@index([departmentId])

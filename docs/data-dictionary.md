@@ -1,7 +1,7 @@
-# 数据字典（身份、主数据、订单与生产）
+# 数据字典（身份、主数据、订单、生产、质检与包装）
 
-版本：v0.4（2026-11-07，T19）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产。库存等表在后续任务追加。
+版本：v0.5（2026-11-08，T20）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装。库存等表在后续任务追加。
 
 ## 约定
 
@@ -287,6 +287,25 @@
 
 `PENDING`（待录入）→ `RECORDED`（已录入，待决策）→ `PASSED`（已放行）。录入不增加 `passedQuantity`；只有管理员 PASS 才把合格量写入可包装供给，订单转 `QC_DONE`。重复 PASS 幂等，不重复累加。
 
+## 包装
+
+### PackingRecord（包装记录）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `orderId` | text | 外键 → Order，`onDelete: Restrict` |
+| `orderItemId` | text | 外键 → OrderItem，`onDelete: Restrict` |
+| `quantity` | integer | 本次包装数量，`CHECK quantity > 0` |
+| `remark` | text? | 备注，最多 500 字 |
+| `packedById` | text | 外键 → AdminUser（`PackingPackedBy`） |
+| `packedAt` | timestamp | 包装时间，默认当前时间 |
+| `createdAt` | timestamp | 记录创建时间 |
+
+索引：`(orderId, packedAt)`、`(packedById)`。包装记录追加后不修改；已包装累计为 `SUM(quantity)`，可包装剩余为 `SUM(Inspection.passedQuantity) - SUM(PackingRecord.quantity)`，由服务端在同一事务内计算。
+
+M 版不建包装下发表：管理员下发动作直接把订单从 `QC_DONE` 改为 `PACKING`，`PACKING` 状态本身即“已下发”闸门；完成包装后订单仍保持 `PACKING`，待 T21 发货推进。
+
 ### AuditLog（审计）
 
 | 字段 | 类型 | 说明 |
@@ -320,3 +339,5 @@
 | `20261107050300_t18_production_checks` | 任务/反馈数量 > 0、工艺单价分 >= 0 的 CHECK 约束 |
 | `20261107053158_t19_inspections` | 质检单、检验结果表与状态/决策枚举 |
 | `20261107053300_t19_inspection_checks` | 质检数量/放行量/合格+不合格恒等式的 CHECK 约束 |
+| `20261108051646_t20_packing` | 包装记录表与索引 |
+| `20261108051800_t20_packing_checks` | 包装数量 > 0 的 CHECK 约束 |

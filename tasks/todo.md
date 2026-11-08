@@ -27,7 +27,7 @@
 | T17 | 到货页面 + 未知结果重试 + A07 | R05/R24 | 已完成 |
 | T18 | 生产下发/反馈 + A10 | R07 | 已完成 |
 | T19 | 质检录入 + PASS 决策 + A12 | R09 | 已完成 |
-| T20 | 包装闸门 + A14 | R10 | 未开始 |
+| T20 | 包装闸门 + A14 | R10 | 已完成 |
 | T21 | 发货闸门 + A15 | R11 | 未开始 |
 | T22 | 状态机/时间线/动作守卫 + A23 | R16 | 未开始 |
 | T23 | 现场四队列（物流/生产/品控/包装） | R01/R07 | 未开始 |
@@ -45,7 +45,29 @@
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
 
-## 最近完成 T19：质检录入与管理员放行
+## T20：包装闸门与 A14（已完成）
+
+- [x] `PackingRecord`（订单/明细、数量、备注、操作者、包装时间）模型与索引
+- [x] 迁移 `20261108051646_t20_packing` 与 CHECK `20261108051800_t20_packing_checks`，dev/test 均应用（共 16 条）
+- [x] 管理员下发包装：`QC_DONE → PACKING`，放行量必须大于 0，重复下发 409
+- [x] 包装登记：仅包装角色、幂等键必填、事务锁订单行、累计不得超过放行量、超量 409
+- [x] 包装汇总、记录查询、现场待包装队列
+- [x] operation-summary 的 `perItem.packed` 与 `DISPATCH_PACKING` 动作
+- [x] 管理员订单详情“包装”段；包装现场 `/tablet/packing` 队列、弹窗、未知结果同键重试
+- [x] 9 项包装集成测试；全量 **18 文件 172 项通过**；typecheck、frontend build 通过
+- [x] A14 浏览器 13 项通过：下发前拒绝、下发、包装 100、再包 1 件 409、未放行不增加可包装量
+- [x] 数据库核对 `1|1|PACKING|100`（记录 1 行、审计 1 行、订单 PACKING、累计 100）
+- [x] 截图 `T20-admin-ready.png`、`T20-admin-dispatched.png`、`T20-packing-queue.png`、`T20-packing-modal.png`、`T20-packing-success.png`、`T20-packing-done.png`
+- [x] `tests/reports/A14.md`、`tests/reports/T20-packing.md`；API 契约、数据字典、feature-status、README
+
+验收标准：
+- [x] 放行 100 后可一次包装 100，后台与现场累计一致。
+- [x] 再包装 1 件返回 409，累计保持 100。
+- [x] 未下发包装时登记被拒绝。
+- [x] 未放行质检不增加可包装量，不能下发包装。
+- [x] 角色越权（管理员读队列、品控读队列等）返回 403。
+
+## T19：质检录入与管理员放行
 
 - [x] `Inspection`（订单/生产任务唯一、数量、已放行量、状态、决策、操作者）与 `InspectionResult`（检验/合格/不合格）模型
 - [x] 迁移 `20261107053158_t19_inspections` 与 CHECK `20261107053300_t19_inspection_checks`，dev/test 均应用（共 14 条）

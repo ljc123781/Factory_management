@@ -268,6 +268,9 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
               passedQuantity: true,
             },
           },
+          packingRecords: {
+            select: { orderItemId: true, quantity: true },
+          },
         },
       });
       if (!order) throw notFound('订单不存在');
@@ -276,6 +279,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       const arrivedByItem = new Map<string, number>();
       const producedByItem = new Map<string, number>();
       const passedByItem = new Map<string, number>();
+      const packedByItem = new Map<string, number>();
       for (const purchase of order.purchaseOrders) {
         for (const item of purchase.items) {
           purchasedByItem.set(
@@ -296,6 +300,12 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         if (!orderItemId) continue;
         passedByItem.set(orderItemId, (passedByItem.get(orderItemId) ?? 0) + inspection.passedQuantity);
       }
+      for (const record of order.packingRecords) {
+        packedByItem.set(
+          record.orderItemId,
+          (packedByItem.get(record.orderItemId) ?? 0) + record.quantity,
+        );
+      }
 
       // Downstream aggregates are added when those tables land; the response
       // shape stays stable.
@@ -306,7 +316,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         arrived: arrivedByItem.get(item.id) ?? 0,
         produced: producedByItem.get(item.id) ?? 0,
         passed: passedByItem.get(item.id) ?? 0,
-        packed: 0,
+        packed: packedByItem.get(item.id) ?? 0,
         shipped: 0,
       }));
       const purchasedTotal = [...purchasedByItem.values()].reduce((sum, value) => sum + value, 0);
@@ -333,6 +343,11 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       } else if (order.status === 'PENDING_QC') {
         if (order.inspections.some((inspection) => inspection.status === 'RECORDED')) {
           allowedActions.push('DECIDE_QC');
+        }
+      } else if (order.status === 'QC_DONE') {
+        const passedTotal = [...passedByItem.values()].reduce((sum, value) => sum + value, 0);
+        if (passedTotal > 0 && order.packingRecords.length === 0) {
+          allowedActions.push('DISPATCH_PACKING');
         }
       }
 

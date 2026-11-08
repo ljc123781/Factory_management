@@ -6,7 +6,7 @@ function databaseUrl(original: string): string {
   // A full integration run starts a Prisma engine per test file. Keeping each
   // pool small avoids exhausting the portable PostgreSQL connection slots.
   const url = new URL(original);
-  if (!url.searchParams.has('connection_limit')) url.searchParams.set('connection_limit', '3');
+  if (!url.searchParams.has('connection_limit')) url.searchParams.set('connection_limit', '1');
   return url.toString();
 }
 

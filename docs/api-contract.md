@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v0.4（2026-11-07，T19 质检录入与放行）
+版本：v0.5（2026-11-08，T20 包装下发与登记）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -464,6 +464,55 @@
 | 409 | `INSPECTION_NOT_RECORDED` | 未录入结果即决策 |
 | 409 | `PARTIAL_QUALITY_NOT_SUPPORTED` | 存在不合格仍尝试 PASS |
 
+## 包装（R10，M 版单次可分包）
+
+管理员在质检放行后下发包装；包装现场按“已放行 − 已包装”登记，后台与现场使用同一累计值。M 版一单只支持一个产品明细。
+
+### POST /api/v1/orders/:orderId/dispatch-packing
+
+- 仅管理员；订单必须 `QC_DONE`，否则 `409 ORDER_NOT_PACKABLE`。
+- 已放行数量必须大于 0，否则 `409 NOTHING_TO_PACK`；已处于 `PACKING` 或已有包装记录返回 `409 PACKING_ALREADY_DISPATCHED`。
+- 成功 200：`{ data: { orderId, orderNo, status: "PACKING" } }`，写 `packing.dispatch` 审计。
+
+### POST /api/v1/orders/:orderId/packing-records
+
+请求头必须带 `Idempotency-Key`，否则 `400 IDEMPOTENCY_KEY_REQUIRED`。
+
+```json
+{ "quantity": 100, "remark": "可选" }
+```
+
+- 仅包装角色；订单必须已下发包装（`PACKING`），否则 `409 PACKING_NOT_DISPATCHED`。
+- `quantity` 为正整数且不得超过 `passedQuantity - packedQuantity`，否则 `409 PACKING_EXCEEDS_PASSED`。
+- 成功 201，返回记录、操作者、累计放行/已包装/剩余与订单状态；同键同体重放返回首次结果并带 `idempotency-replayed: true`。
+- 写 `packing.create` 审计，审计资源为该包装记录。
+
+### GET /api/v1/orders/:orderId/packing-summary
+
+管理员或包装角色；返回订单状态、客户/交期、每个明细的 `orderedQuantity/passedQuantity/packedQuantity/remainingQuantity`、汇总累计和包装记录。
+
+### GET /api/v1/orders/:orderId/packing-records
+
+管理员或包装角色；返回该订单包装记录数组。
+
+### GET /api/v1/tablet/packing/queue
+
+仅包装角色；返回 `PACKING` 且剩余大于 0 的订单，按交期、创建时间升序，字段含客户、产品、交期、已放行/已包装/剩余。
+
+### 包装错误码
+
+| 状态 | code | 场景 |
+| --- | --- | --- |
+| 400 | `IDEMPOTENCY_KEY_REQUIRED` | 包装登记缺少幂等键 |
+| 400 | `MULTI_ITEM_NOT_SUPPORTED` | 订单存在多个明细 |
+| 403 | `FORBIDDEN` | 非包装角色登记，或非管理员下发 |
+| 404 | `NOT_FOUND` | 订单不存在 |
+| 409 | `ORDER_NOT_PACKABLE` | 质检未放行或状态不允许下发 |
+| 409 | `NOTHING_TO_PACK` | 放行数量为 0 |
+| 409 | `PACKING_ALREADY_DISPATCHED` | 重复下发或已有包装记录 |
+| 409 | `PACKING_NOT_DISPATCHED` | 未下发包装即登记 |
+| 409 | `PACKING_EXCEEDS_PASSED` | 本次数量超过已放行未包装数量 |
+
 ## 错误码索引（当前）
 
 | code | 含义 |
@@ -488,4 +537,7 @@
 | `INSPECTION_QUANTITY_MISMATCH` / `UNQUALIFIED_NOT_SUPPORTED` / `DECISION_NOT_SUPPORTED` | 质检数量不符、M 版拒绝不合格、拒绝返工/报废 |
 | `INSPECTION_ALREADY_EXISTS` / `INSPECTION_ALREADY_RECORDED` / `INSPECTION_NOT_RECORDED` | 重复下发、重复录入、未录入就决策 |
 | `PARTIAL_QUALITY_NOT_SUPPORTED` | 存在不合格仍尝试 PASS |
+| `ORDER_NOT_PACKABLE` / `NOTHING_TO_PACK` | 质检未放行 / 可包装量为 0 |
+| `PACKING_ALREADY_DISPATCHED` / `PACKING_NOT_DISPATCHED` | 重复下发包装 / 未下发就登记 |
+| `PACKING_EXCEEDS_PASSED` / `MULTI_ITEM_NOT_SUPPORTED` | 包装超放行量 / M 版多明细 |
 | `INTERNAL_ERROR` | 未预期服务端错误 |
