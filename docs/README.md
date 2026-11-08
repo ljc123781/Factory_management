@@ -1,12 +1,12 @@
 # 文档索引
 
-版本：v1.6（2026-11-08，T20 包装下发与登记）
+版本：v1.7（2026-11-08，T21 发货触发与登记）
 
 | 文档 | 内容 | 状态 |
 | --- | --- | --- |
 | [feature-status.md](feature-status.md) | R01–R27 的 M 实际完成度 | 持续更新 |
-| [api-contract.md](api-contract.md) | 接口合同（方法、权限、Schema、错误、幂等） | v0.5（T20：至包装） |
-| [data-dictionary.md](data-dictionary.md) | 数据模型、约束、索引、敏感性 | v0.5（T20：至包装） |
+| [api-contract.md](api-contract.md) | 接口合同（方法、权限、Schema、错误、幂等） | v0.6（T21：至发货） |
+| [data-dictionary.md](data-dictionary.md) | 数据模型、约束、索引、敏感性 | v0.6（T21：至发货） |
 | `state-and-quantity.md` | 状态迁移、三条数量公式、拒绝条件 | T12 起创建 |
 | [permissions.md](permissions.md) | 五角色资源/字段/文件权限矩阵 | v0.1（T08） |
 | `operations.md` | 启停、日志、迁移、备份恢复、回退 | T33 前完成 |

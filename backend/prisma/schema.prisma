@@ -208,6 +208,7 @@ model Order {
   inspections Inspection[]
 
   packingRecords PackingRecord[]
+  shipments      Shipment[]
 
   @@index([status, createdAt])
   @@index([customerId, createdAt])
@@ -236,6 +237,7 @@ model OrderItem {
   productionOrder ProductionOrder?
 
   packingRecords PackingRecord[]
+  shipments      Shipment[]
 
   @@index([orderId])
   @@index([partId])
@@ -437,6 +439,28 @@ model PackingRecord {
   @@index([packedById])
 }
 
+/// One physical shipment. The administrator first triggers shipment (order
+/// status PACKING -> SHIPPING); logistics may then ship no more than
+/// min(packed - shipped, ordered - shipped). The order completes only when the
+/// ordered quantity has been shipped.
+model Shipment {
+  id          String   @id @default(uuid())
+  orderId     String
+  orderItemId String
+  quantity    Int
+  remark      String?
+  shippedById String
+  shippedAt   DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  shippedBy AdminUser @relation("ShipmentShippedBy", fields: [shippedById], references: [id], onDelete: Restrict)
+
+  @@index([orderId, shippedAt])
+  @@index([shippedById])
+}
+
 /// Daily number allocator. The single-row counter is incremented with
 /// INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING inside the order
 /// transaction, so concurrent creates cannot receive the same display number.
@@ -475,6 +499,7 @@ model AdminUser {
   inspectionResults    InspectionResult[]  @relation("InspectionRecordedBy")
 
   packingRecords PackingRecord[] @relation("PackingPackedBy")
+  shipments      Shipment[]      @relation("ShipmentShippedBy")
 
   @@index([role, active])
   @@index([departmentId])

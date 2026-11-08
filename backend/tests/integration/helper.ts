@@ -26,15 +26,16 @@ export function assertTestDatabase(): void {
 export async function assertDatabaseReachable(): Promise<void> {
   assertTestDatabase();
   let lastError: unknown;
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= 20; attempt += 1) {
     try {
       await prisma.$queryRaw`SELECT 1`;
       return;
     } catch (error) {
       lastError = error;
       // A test run can briefly exhaust local connection slots while the
-      // previous worker's engine shuts down. Retry before failing the file.
-      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 500));
+      // previous worker's engine shuts down. Wait up to ~10s before failing
+      // the file: the first files of a full run can hit a short local outage.
+      if (attempt < 20) await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
   const message = lastError instanceof Error ? lastError.message : String(lastError);

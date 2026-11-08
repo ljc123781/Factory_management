@@ -1,6 +1,6 @@
 # 功能状态表（R01–R27）
 
-版本：v2.3 ｜ 更新：2026-11-08 ｜ 阶段：T01–T20（包装下发/登记与 A14）
+版本：v2.4 ｜ 更新：2026-11-08 ｜ 阶段：T01–T21（发货触发/登记与 A15）
 说明：`未实现` 表示无可运行行为；`部分实现` 表示只有基础设施、尚不满足该条 M 的可观察验收；**不预填“已验收”**。F 全部未选做。
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
@@ -15,7 +15,7 @@
 | R08 单价开关 | M | 已实现（字段 allowlist + 任务级 `unitPriceVisible`；未授权时响应与页面均不出现工艺价） | `backend/src/auth/projection.ts`、`backend/src/routes/production.ts`、`frontend/src/pages/tablet/ProductionPage.tsx` | 任务关闭开关时生产端显示“不公开”；A10 开启开关显示 ¥1.20 |
 | R09 质检 | M | 已实现（管理员下发、品控录入、合格+不合格=检验量、管理员 PASS、放行量供给包装、A12 证据） | `backend/prisma/schema.prisma`、`backend/src/routes/inspections.ts`、`backend/tests/integration/inspections.test.ts`、`frontend/src/pages/admin/OrderDetailPage.tsx`、`frontend/src/pages/tablet/QcPage.tsx`、`tests/reports/evidence/A12-browser.json` | 100 件录入 100 合格，`passed=0`；管理员 PASS 后 `passed=100`、订单 `QC_DONE`；重复 PASS 不累加；不合格/返工/报废明确拒绝；截图 `tests/reports/evidence/T19-*.png` |
 | R10 包装 | M | 已实现（管理员下发、包装现场登记、累计不超过放行量、幂等重试、A14 证据） | `backend/prisma/schema.prisma`、`backend/src/routes/packings.ts`、`backend/tests/integration/packings.test.ts`、`frontend/src/pages/admin/OrderDetailPage.tsx`、`frontend/src/pages/tablet/PackingPage.tsx`、`tests/reports/evidence/A14-browser.json` | 包装 100 后 `packed=100/remaining=0`；再包 1 件 409 `PACKING_EXCEEDS_PASSED`；未放行质检不增加可包装量；截图 `tests/reports/evidence/T20-*.png` |
-| R11 发货 | M | 未实现 | — | T21 |
+| R11 发货 | M | 已实现（管理员触发、物流登记、可发量取双层剩余、足量自动完成、幂等重试、A15 证据） | `backend/prisma/schema.prisma`、`backend/src/routes/shipments.ts`、`backend/tests/integration/shipments.test.ts`、`frontend/src/pages/admin/OrderDetailPage.tsx`、`frontend/src/pages/tablet/ShippingPage.tsx`、`tests/reports/evidence/A15-browser.json` | 发货 100 后订单 `COMPLETED`；同键重放同 ID；完成后新键 409；截图 `tests/reports/evidence/T21-*.png` |
 | R12 撤销 | M | 未实现（M 只需明确拒绝） | — | T22 |
 | R13 配件库存 | M | 未实现 | — | T24–T25 |
 | R14 成品库存 | M | 未实现 | — | T24–T25 |

@@ -28,7 +28,7 @@
 | T18 | 生产下发/反馈 + A10 | R07 | 已完成 |
 | T19 | 质检录入 + PASS 决策 + A12 | R09 | 已完成 |
 | T20 | 包装闸门 + A14 | R10 | 已完成 |
-| T21 | 发货闸门 + A15 | R11 | 未开始 |
+| T21 | 发货闸门 + A15 | R11 | 已完成 |
 | T22 | 状态机/时间线/动作守卫 + A23 | R16 | 未开始 |
 | T23 | 现场四队列（物流/生产/品控/包装） | R01/R07 | 未开始 |
 | T24 | 库存原子调整 + 首建唯一 + 流水 | R13/R14 | 未开始 |
@@ -44,6 +44,31 @@
 | T34 | 干净环境与浏览器闭环 | R26 | 未开始 |
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
+
+## T21：发货闸门与 A15（已完成）
+
+- [x] `Shipment`（订单/明细、数量、备注、操作者、发货时间）模型与索引
+- [x] 迁移 `20261108054535_t21_shipments` 与 CHECK `20261108054700_t21_shipment_checks`，dev/test 均应用（共 18 条）
+- [x] 管理员触发发货：`PACKING → SHIPPING`，可发量必须大于 0，重复触发 409
+- [x] 物流发货：仅 `SHIPPING`、幂等键必填、事务锁订单行、可发量取“已包装未发”与“应交未发”较小值、超量 409
+- [x] 足量发货后订单自动 `COMPLETED`，写 `shipment.create` 与 `order.complete` 审计
+- [x] 发货汇总、记录查询、现场待发货队列
+- [x] operation-summary 的 `perItem.shipped` 与 `TRIGGER_SHIPMENT` 动作
+- [x] 管理员订单详情“发货”段；物流现场 `/tablet/logistics/shipping` 队列、弹窗、未知结果同键重试
+- [x] 9 项发货集成测试；全量 **19 文件 181 项通过**；typecheck、frontend build 通过
+- [x] A15 浏览器 12 项通过：未触发拒绝、触发、发货 100、自动完成、同键重放、完成后 409、队列移除
+- [x] 数据库核对 `1|3|COMPLETED|100`（发货记录 1 行、三类审计 3 行、订单 COMPLETED、累计 100）
+- [x] 截图 `T21-admin-triggered.png`、`T21-shipping-queue.png`、`T21-shipping-modal.png`、`T21-shipping-success.png`、`T21-order-completed.png`
+- [x] `docs/api-contract.md` v0.6、`docs/data-dictionary.md` v0.6
+- [x] 记录 `tests/reports/T21-shipment.md`、`tests/reports/A15.md`
+
+验收标准：
+
+- [x] 管理员触发后物流才能发货；未触发返回明确 409。
+- [x] 一次发货 100 件后订单自动完成，后台与现场累计一致。
+- [x] 同键重试返回同一发货记录，不重复累计。
+- [x] 完成后用新键继续发货被拒绝；订单离开待发货队列。
+- [x] 可发量同时不超过“已包装未发货”和“应交未发货”。
 
 ## T20：包装闸门与 A14（已完成）
 

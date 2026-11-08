@@ -24,6 +24,7 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { PageState } from '../../components/AsyncState';
 import { ApiError, api } from '../../lib/api';
 
@@ -244,13 +245,18 @@ export default function LogisticsPage() {
           </Typography.Title>
           <Typography.Text type="secondary">物流部 · 按采购明细登记实际到货数量</Typography.Text>
         </div>
-        <Button
-          icon={<ReloadOutlined />}
-          onClick={() => void pending.refetch()}
-          loading={pending.isFetching}
-        >
-          刷新
-        </Button>
+        <Space>
+          <Link to="/tablet/logistics/shipping">
+            <Button>发货登记</Button>
+          </Link>
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={() => void pending.refetch()}
+            loading={pending.isFetching}
+          >
+            刷新
+          </Button>
+        </Space>
       </Flex>
 
       <Alert

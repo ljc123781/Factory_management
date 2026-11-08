@@ -1,7 +1,7 @@
-# 数据字典（身份、主数据、订单、生产、质检与包装）
+# 数据字典（身份、主数据、订单、生产、质检、包装与发货）
 
-版本：v0.5（2026-11-08，T20）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装。库存等表在后续任务追加。
+版本：v0.6（2026-11-08，T21）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货。库存等表在后续任务追加。
 
 ## 约定
 
@@ -304,7 +304,33 @@
 
 索引：`(orderId, packedAt)`、`(packedById)`。包装记录追加后不修改；已包装累计为 `SUM(quantity)`，可包装剩余为 `SUM(Inspection.passedQuantity) - SUM(PackingRecord.quantity)`，由服务端在同一事务内计算。
 
-M 版不建包装下发表：管理员下发动作直接把订单从 `QC_DONE` 改为 `PACKING`，`PACKING` 状态本身即“已下发”闸门；完成包装后订单仍保持 `PACKING`，待 T21 发货推进。
+M 版不建包装下发表：管理员下发动作直接把订单从 `QC_DONE` 改为 `PACKING`，`PACKING` 状态本身即“已下发”闸门；发货完成后订单转 `COMPLETED`。
+
+## 发货
+
+### Shipment（发货记录）
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `orderId` | text | 外键 → Order，`onDelete: Restrict` |
+| `orderItemId` | text | 外键 → OrderItem，`onDelete: Restrict` |
+| `quantity` | integer | 本次发货数量，`CHECK quantity > 0` |
+| `remark` | text? | 备注，最多 500 字 |
+| `shippedById` | text | 外键 → AdminUser（`ShipmentShippedBy`） |
+| `shippedAt` | timestamp | 发货时间，默认当前时间 |
+| `createdAt` | timestamp | 记录创建时间 |
+
+索引：`(orderId, shippedAt)`、`(shippedById)`。发货记录只追加，不修改；已发货累计为 `SUM(quantity)`。
+
+M 版同样不建发货下发表：管理员触发动作把订单从 `PACKING` 改为 `SHIPPING`，`SHIPPING` 即“物流可登记”的闸门。可发货量在服务端事务内计算为：
+
+```text
+min(SUM(passedQuantity) - SUM(shipment.quantity),
+    orderedQuantity - SUM(shipment.quantity))
+```
+
+足量发货后订单自动 `COMPLETED`，写 `order.complete` 审计；不单独做签收状态。
 
 ### AuditLog（审计）
 
@@ -341,3 +367,5 @@ M 版不建包装下发表：管理员下发动作直接把订单从 `QC_DONE` �
 | `20261107053300_t19_inspection_checks` | 质检数量/放行量/合格+不合格恒等式的 CHECK 约束 |
 | `20261108051646_t20_packing` | 包装记录表与索引 |
 | `20261108051800_t20_packing_checks` | 包装数量 > 0 的 CHECK 约束 |
+| `20261108054535_t21_shipments` | 发货记录表与索引 |
+| `20261108054700_t21_shipment_checks` | 发货数量 > 0 的 CHECK 约束 |

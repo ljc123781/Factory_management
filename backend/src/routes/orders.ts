@@ -271,6 +271,9 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           packingRecords: {
             select: { orderItemId: true, quantity: true },
           },
+          shipments: {
+            select: { orderItemId: true, quantity: true },
+          },
         },
       });
       if (!order) throw notFound('订单不存在');
@@ -280,6 +283,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       const producedByItem = new Map<string, number>();
       const passedByItem = new Map<string, number>();
       const packedByItem = new Map<string, number>();
+      const shippedByItem = new Map<string, number>();
       for (const purchase of order.purchaseOrders) {
         for (const item of purchase.items) {
           purchasedByItem.set(
@@ -306,6 +310,12 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           (packedByItem.get(record.orderItemId) ?? 0) + record.quantity,
         );
       }
+      for (const record of order.shipments) {
+        shippedByItem.set(
+          record.orderItemId,
+          (shippedByItem.get(record.orderItemId) ?? 0) + record.quantity,
+        );
+      }
 
       // Downstream aggregates are added when those tables land; the response
       // shape stays stable.
@@ -317,7 +327,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         produced: producedByItem.get(item.id) ?? 0,
         passed: passedByItem.get(item.id) ?? 0,
         packed: packedByItem.get(item.id) ?? 0,
-        shipped: 0,
+        shipped: shippedByItem.get(item.id) ?? 0,
       }));
       const purchasedTotal = [...purchasedByItem.values()].reduce((sum, value) => sum + value, 0);
       const arrivedTotal = [...arrivedByItem.values()].reduce((sum, value) => sum + value, 0);
@@ -348,6 +358,11 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         const passedTotal = [...passedByItem.values()].reduce((sum, value) => sum + value, 0);
         if (passedTotal > 0 && order.packingRecords.length === 0) {
           allowedActions.push('DISPATCH_PACKING');
+        }
+      } else if (order.status === 'PACKING') {
+        const packedTotal = [...packedByItem.values()].reduce((sum, value) => sum + value, 0);
+        if (packedTotal > 0) {
+          allowedActions.push('TRIGGER_SHIPMENT');
         }
       }
 

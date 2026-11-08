@@ -14,6 +14,7 @@ import PurchaseCreatePage from './pages/admin/PurchaseCreatePage';
 import PurchaseDetailPage from './pages/admin/PurchaseDetailPage';
 import LoginPage from './pages/LoginPage';
 import LogisticsPage from './pages/tablet/LogisticsPage';
+import ShippingPage from './pages/tablet/ShippingPage';
 import PackingPage from './pages/tablet/PackingPage';
 import ProductionPage from './pages/tablet/ProductionPage';
 import QcPage from './pages/tablet/QcPage';
@@ -53,6 +54,14 @@ export default function App() {
             element={
               <RequireRole roles={['LOGISTICS', 'ADMIN']}>
                 <LogisticsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="logistics/shipping"
+            element={
+              <RequireRole roles={['LOGISTICS', 'ADMIN']}>
+                <ShippingPage />
               </RequireRole>
             }
           />

@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v0.5（2026-11-08，T20 包装下发与登记）
+版本：v0.6（2026-11-08，T21 发货触发与登记）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -513,6 +513,53 @@
 | 409 | `PACKING_NOT_DISPATCHED` | 未下发包装即登记 |
 | 409 | `PACKING_EXCEEDS_PASSED` | 本次数量超过已放行未包装数量 |
 
+## 发货（R11，M 版单次足量发货）
+
+管理员在包装完成后触发发货；物流只能发“已包装未发货”且“应交未发货”的较小值。足量后订单自动完成。M 版一单只支持一个产品明细。
+
+### POST /api/v1/orders/:orderId/trigger-shipment
+
+- 仅管理员。
+- 订单必须为 `PACKING`，否则 `409 ORDER_NOT_SHIPPABLE`；已处于 `SHIPPING` 返回 `409 SHIPMENT_ALREADY_TRIGGERED`；已完成返回 `409 ORDER_ALREADY_COMPLETED`。
+- 已包装数量必须大于 0，否则 `409 NOTHING_TO_SHIP`。
+- 成功 200：`{ data: { orderId, orderNo, status: "SHIPPING" } }`，写 `shipment.trigger` 审计。
+
+### POST /api/v1/orders/:orderId/shipments
+
+- 仅物流角色；必须携带 `Idempotency-Key`，否则 `400 IDEMPOTENCY_KEY_REQUIRED`。
+- 请求体：`{ quantity: number（正整数）, remark?: string（≤500） }`。
+- 订单必须已触发（`SHIPPING`），否则 `409 SHIPMENT_NOT_TRIGGERED`；已完成返回 `409 ORDER_ALREADY_COMPLETED`。
+- 可发量 `available = min(已包装 − 已发货, 应交 − 已发货)`；`quantity > available` 返回 `409 SHIPMENT_EXCEEDS_REMAINING`，details 含订单量、包装量、已发量、两个剩余量、可发量与本次请求量。
+- 成功 201，返回发货记录、操作者、订单量/包装量/发货量/剩余与订单状态；同键同体重放返回首次结果并带 `idempotency-replayed: true`。
+- 累计发货达到订单量时订单转 `COMPLETED`，写 `shipment.create` 与 `order.complete` 审计。
+
+### GET /api/v1/orders/:orderId/shipment-summary
+
+管理员或物流角色；返回订单状态、客户/交期、每个明细的 `orderedQuantity/packedQuantity/shippedQuantity/remainingToShip`、订单级累计（含 `remainingPacked`、`remainingOrdered`、`remainingQuantity`）和发货记录。
+
+### GET /api/v1/orders/:orderId/shipments
+
+管理员或物流角色；返回该订单发货记录数组。
+
+### GET /api/v1/tablet/logistics/queue
+
+仅物流角色；返回 `SHIPPING` 且可发量大于 0 的订单，按交期、创建时间升序，字段含客户、产品、交期、应交/已包装/已发货/可发。
+
+### 发货错误码
+
+| 状态 | code | 场景 |
+| --- | --- | --- |
+| 400 | `IDEMPOTENCY_KEY_REQUIRED` | 发货登记缺少幂等键 |
+| 400 | `MULTI_ITEM_NOT_SUPPORTED` | 订单存在多个明细 |
+| 403 | `FORBIDDEN` | 非物流角色登记，或非管理员触发 |
+| 404 | `NOT_FOUND` | 订单不存在 |
+| 409 | `ORDER_NOT_SHIPPABLE` | 包装未完成或状态不允许触发 |
+| 409 | `SHIPMENT_ALREADY_TRIGGERED` | 重复触发发货 |
+| 409 | `NOTHING_TO_SHIP` | 已包装数量为 0 |
+| 409 | `SHIPMENT_NOT_TRIGGERED` | 未触发就登记发货 |
+| 409 | `ORDER_ALREADY_COMPLETED` | 订单完成后继续发货 |
+| 409 | `SHIPMENT_EXCEEDS_REMAINING` | 本次数量超过可发货量 |
+
 ## 错误码索引（当前）
 
 | code | 含义 |
@@ -540,4 +587,7 @@
 | `ORDER_NOT_PACKABLE` / `NOTHING_TO_PACK` | 质检未放行 / 可包装量为 0 |
 | `PACKING_ALREADY_DISPATCHED` / `PACKING_NOT_DISPATCHED` | 重复下发包装 / 未下发就登记 |
 | `PACKING_EXCEEDS_PASSED` / `MULTI_ITEM_NOT_SUPPORTED` | 包装超放行量 / M 版多明细 |
+| `ORDER_NOT_SHIPPABLE` / `SHIPMENT_ALREADY_TRIGGERED` / `NOTHING_TO_SHIP` | 包装未完成 / 重复触发发货 / 可发量为 0 |
+| `SHIPMENT_NOT_TRIGGERED` / `SHIPMENT_EXCEEDS_REMAINING` | 未触发就发货 / 发货超过可发量 |
+| `ORDER_ALREADY_COMPLETED` | 订单完成后继续发货 |
 | `INTERNAL_ERROR` | 未预期服务端错误 |

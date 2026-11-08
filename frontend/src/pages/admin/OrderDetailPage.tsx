@@ -30,6 +30,7 @@ import type { PurchaseOrder } from './purchases/types';
 import type { OrderOperationSummary, ProductionTask } from './production/types';
 import type { Inspection } from './inspections/types';
 import type { PackingSummary } from './packing/types';
+import type { ShipmentSummary } from './shipping/types';
 
 export default function OrderDetailPage() {
   const { id = '' } = useParams();
@@ -72,6 +73,11 @@ export default function OrderDetailPage() {
   const packing = useQuery({
     queryKey: ['packing-summary', id],
     queryFn: () => api.get<{ data: PackingSummary }>(`/orders/${id}/packing-summary`),
+    enabled: Boolean(id),
+  });
+  const shipment = useQuery({
+    queryKey: ['shipment-summary', id],
+    queryFn: () => api.get<{ data: ShipmentSummary }>(`/orders/${id}/shipment-summary`),
     enabled: Boolean(id),
   });
   const departments = useQuery({
@@ -159,6 +165,23 @@ export default function OrderDetailPage() {
     },
   });
 
+  const triggerShipment = useMutation({
+    mutationFn: () =>
+      api.post<{ data: { orderId: string; orderNo: string; status: string } }>(
+        `/orders/${id}/trigger-shipment`,
+      ),
+    onSuccess: () => {
+      void message.success('发货任务已触发，物流可登记发货');
+      void queryClient.invalidateQueries({ queryKey: ['order', id] });
+      void queryClient.invalidateQueries({ queryKey: ['order-summary', id] });
+      void queryClient.invalidateQueries({ queryKey: ['packing-summary', id] });
+      void queryClient.invalidateQueries({ queryKey: ['shipment-summary', id] });
+    },
+    onError: (error) => {
+      void message.error(error instanceof ApiError ? error.message : '触发发货失败');
+    },
+  });
+
   const columns: TableColumnsType<OrderItem> = [
     {
       title: '产品编码',
@@ -196,6 +219,7 @@ export default function OrderDetailPage() {
   const productionTask = production.data?.data[0];
   const inspection = inspections.data?.data[0];
   const packingInfo = packing.data?.data;
+  const shipmentInfo = shipment.data?.data;
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -404,6 +428,71 @@ export default function OrderDetailPage() {
               </Space>
             ) : (
               <Typography.Text type="secondary">质检放行后可下发包装任务。</Typography.Text>
+            )}
+
+            <Divider titlePlacement="start">发货</Divider>
+            {shipment.isLoading ? (
+              <Typography.Text type="secondary">加载发货信息…</Typography.Text>
+            ) : shipmentInfo &&
+              (shipmentInfo.packedQuantity > 0 || shipmentInfo.records.length > 0) ? (
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space wrap>
+                  <Tag
+                    color={
+                      order.status === 'COMPLETED'
+                        ? 'green'
+                        : order.status === 'SHIPPING'
+                          ? 'blue'
+                          : 'orange'
+                    }
+                  >
+                    {order.status === 'COMPLETED'
+                      ? '已完成'
+                      : order.status === 'SHIPPING'
+                        ? '已触发发货'
+                        : '待触发发货'}
+                  </Tag>
+                  <Typography.Text>应交 {shipmentInfo.orderedQuantity} 件</Typography.Text>
+                  <Typography.Text>已包装 {shipmentInfo.packedQuantity} 件</Typography.Text>
+                  <Typography.Text>已发货 {shipmentInfo.shippedQuantity} 件</Typography.Text>
+                  <Typography.Text strong>
+                    可发 {shipmentInfo.remainingQuantity} 件
+                  </Typography.Text>
+                  {summary.data?.data.allowedActions.includes('TRIGGER_SHIPMENT') ? (
+                    <Button
+                      type="primary"
+                      loading={triggerShipment.isPending}
+                      onClick={() => triggerShipment.mutate()}
+                    >
+                      触发发货
+                    </Button>
+                  ) : null}
+                </Space>
+                {shipmentInfo.records.length > 0 ? (
+                  <Table
+                    rowKey="id"
+                    size="small"
+                    pagination={false}
+                    dataSource={shipmentInfo.records}
+                    columns={[
+                      {
+                        title: '发货时间',
+                        dataIndex: 'shippedAt',
+                        key: 'shippedAt',
+                        render: (value: string) => formatBusinessDateTime(value),
+                      },
+                      { title: '数量', dataIndex: 'quantity', key: 'quantity', width: 100, align: 'right' },
+                      { title: '操作人', key: 'shippedBy', render: (_value, record) => record.shippedBy.name },
+                      { title: '备注', dataIndex: 'remark', key: 'remark', render: (value: string | null) => value ?? '—' },
+                    ]}
+                  />
+                ) : null}
+                <Typography.Text type="secondary">
+                  发货数量不得超过“已包装未发货”与“应交未发货”两者的较小值；足量后订单自动完成。
+                </Typography.Text>
+              </Space>
+            ) : (
+              <Typography.Text type="secondary">包装完成并触发发货后，物流即可登记发货。</Typography.Text>
             )}
 
             <Divider titlePlacement="start">产品明细</Divider>

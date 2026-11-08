@@ -1,0 +1,75 @@
+{
+  "orderNo": "ORD-20261108-0010",
+  "orderId": "d6354dd9-5e17-4d4d-af76-e04dd66afaca",
+  "shipmentId": "80c2d0cb-e3fe-45b2-9359-d6aaf6dcd9b5",
+  "shippedQuantity": 100,
+  "orderStatus": "COMPLETED",
+  "earlyShipStatus": 409,
+  "earlyShipCode": "SHIPMENT_NOT_TRIGGERED",
+  "replayStatus": 201,
+  "replayId": "80c2d0cb-e3fe-45b2-9359-d6aaf6dcd9b5",
+  "afterCompleteStatus": 409,
+  "afterCompleteCode": "ORDER_ALREADY_COMPLETED",
+  "results": [
+    {
+      "name": "未触发发货时 API 拒绝",
+      "ok": true,
+      "detail": "{\"error\":{\"code\":\"SHIPMENT_NOT_TRIGGERED\",\"message\":\"发货任务尚未触发\"},\"requestId\":\"199e5a58-8a93-4632-b216-dab47366b33c\"}"
+    },
+    {
+      "name": "管理员看到触发发货按钮",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "触发后订单进入 SHIPPING",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "物流发货队列出现订单",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "打开发货弹窗",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "物流一次发货 100 件成功",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "发货后累计 100",
+      "ok": true,
+      "detail": "{\"orderId\":\"d6354dd9-5e17-4d4d-af76-e04dd66afaca\",\"orderNo\":\"ORD-20261108-0010\",\"status\":\"COMPLETED\",\"customerName\":\"A15客户683605\",\"dueDate\":\"2026-12-14T16:00:00.000Z\",\"items\":[{\"orderItemId\":\"09efb493-c75b-4788-a3e7-735319abf668\",\"productCode\":\"PRT-A15-FG-683605\",\"productName\":\"A15成品683605\",\"productSpec\":\"成品规格\",\"orderedQuantity\":100,\"packedQuantity\":100,\"shippedQuantity\":100,\"remainingToShip\":0}],\"orderedQuantity\":100,\"packedQuantity\":100,\"shippedQuantity\":100,\"remainingPacked\":0,\"remainingOrdered\":0,\"remainingQuantity\":0,\"records\":[{\"id\":\"80c2d0cb-e3fe-45b2-9359-d6aaf6dcd9b5\",\"quantity\":100,\"remark\":null,\"shippedAt\":\"2026-11-08T06:01:30.167Z\",\"shippedBy\":{\"id\":\"24a84ac6-b573-41b9-9aeb-040940ba7b0f\",\"name\":\"物流专员\"}}]}"
+    },
+    {
+      "name": "订单完成",
+      "ok": true,
+      "detail": "COMPLETED"
+    },
+    {
+      "name": "同键重试返回同一发货记录",
+      "ok": true,
+      "detail": "{\"data\":{\"id\":\"80c2d0cb-e3fe-45b2-9359-d6aaf6dcd9b5\",\"remark\":null,\"orderId\":\"d6354dd9-5e17-4d4d-af76-e04dd66afaca\",\"orderNo\":\"ORD-20261108-0010\",\"quantity\":100,\"shippedAt\":\"2026-11-08T06:01:30.167Z\",\"shippedBy\":{\"id\":\"24a84ac6-b573-41b9-9aeb-040940ba7b0f\",\"name\":\"物流专员\"},\"orderStatus\":\"COMPLETED\",\"packedQuantity\":100,\"orderedQuantity\":100,\"shippedQuantity\":100,\"remainingQuantity\":0}}"
+    },
+    {
+      "name": "完成后普通发货被拒绝",
+      "ok": true,
+      "detail": "{\"error\":{\"code\":\"ORDER_ALREADY_COMPLETED\",\"message\":\"订单已完成，不能继续普通发货\"},\"requestId\":\"4f04af6f-351f-4228-b475-8963832a3a38\"}"
+    },
+    {
+      "name": "完成后离开发货队列",
+      "ok": true,
+      "detail": "[\"08a9d909-39d0-48fa-80d1-6d3227ce1eee\"]"
+    },
+    {
+      "name": "后台显示订单已完成",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}
