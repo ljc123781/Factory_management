@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v0.9（2026-11-11，T26 订单利润）
+版本：v1.0（2026-11-11，T27 订单附件）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -725,6 +725,74 @@ M 版不提供通用状态修改，也不支持撤销/删除。管理员调用�
 | 409 | `STOCK_INSUFFICIENT` | 调整后数量为负 |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | 同键不同请求体 |
 
+## 订单附件（R17，M：一类文件安全存档）
+
+附件只存档、不解析。全部接口仅 ADMIN 可访问；附件必须属于 URL 中的订单，跨订单引用返回 404。物理文件由服务端 UUID 存储键命名，原始文件名只作为元数据，下载不暴露本地路径。
+
+### POST /api/v1/orders/:orderId/attachments
+
+- `Content-Type: multipart/form-data`，字段名固定为 `file`，单请求一个文件。
+- 允许扩展名与 MIME：`.pdf`=`application/pdf`、`.png`=`image/png`、`.jpg/.jpeg`=`image/jpeg`、`.xlsx`=`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`。
+- 上限：`MAX_UPLOAD_BYTES`，默认 5 MiB；超限 413。
+- 服务端同时校验扩展名、声明 MIME 与文件头 Magic bytes；XLSX 还要求 ZIP 头及 `[Content_Types].xml`、`xl/workbook.xml|.bin` 条目名。
+- 原始文件名会执行 NFC 规范化；拒绝 `/`、`\`、`..`、控制字符、空名和超过 200 字符的名称。
+- 成功 `201`：
+
+```json
+{
+  "data": {
+    "id": "uuid",
+    "orderId": "uuid",
+    "originalName": "验收单.pdf",
+    "mimeType": "application/pdf",
+    "extension": ".pdf",
+    "sizeBytes": 142,
+    "createdAt": "2026-11-11T12:18:00.000Z",
+    "uploadedBy": { "id": "uuid", "name": "系统管理员", "email": "admin@factory.local" },
+    "downloadUrl": "/api/v1/orders/uuid/attachments/uuid/download"
+  },
+  "requestId": "uuid"
+}
+```
+
+- 文件先写入临时最终键，数据库事务失败会删除已写文件；不会出现“有元数据无文件”的幽灵记录。
+
+### GET /api/v1/orders/:orderId/attachments
+
+- 返回未删除附件，按上传时间倒序：`{ data: [Attachment], requestId }`。
+
+### GET /api/v1/orders/:orderId/attachments/:attachmentId
+
+- 返回单个未删除附件元数据；附件不属于该订单或已删除时 404。
+
+### GET /api/v1/orders/:orderId/attachments/:attachmentId/download
+
+- 流式返回原始字节；`Content-Type` 为存档 MIME，`Content-Disposition: attachment` 同时带 ASCII 与 `filename*=UTF-8''`，并设置 `X-Content-Type-Options: nosniff`、`Cache-Control: private, no-store`。
+- 元数据存在但磁盘文件缺失时 404 `NOT_FOUND`，不暴露绝对路径。
+
+### DELETE /api/v1/orders/:orderId/attachments/:attachmentId
+
+- 软删除：写 `deletedAt/deletedById` 并追加 `ATTACHMENT_DELETE` 审计；物理文件保留以支持恢复/清理策略。
+- 删除后列表、元数据与下载均 404；重复删除 404。
+- 成功 200：`{ data: { id, deletedAt }, requestId }`。
+
+### 附件错误码
+
+| 状态 | code | 场景 |
+| --- | --- | --- |
+| 400 | `FILE_REQUIRED` | 没有 multipart 文件 |
+| 400 | `FILE_FIELD_INVALID` | 字段名不是 `file` |
+| 400 | `FILE_EMPTY` | 0 字节文件 |
+| 400 | `INVALID_FILE_NAME` | 路径穿越、分隔符、控制字符或超长名称 |
+| 403 | `FORBIDDEN` | 非管理员访问 |
+| 404 | `NOT_FOUND` | 订单/附件不存在、跨订单或已删除 |
+| 413 | `FILE_TOO_LARGE` | 超过 5 MiB |
+| 415 | `UNSUPPORTED_FILE_TYPE` | 扩展名不在白名单 |
+| 415 | `MIME_MISMATCH` | 声明 MIME 与扩展名不一致 |
+| 415 | `FILE_CONTENT_MISMATCH` | Magic bytes 与声明类型不一致 |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | 请求不是 multipart |
+| 500 | `ATTACHMENT_WRITE_FAILED` | 磁盘写入失败，可重试 |
+
 ## 错误码索引（当前）
 
 | code | 含义 |
@@ -759,4 +827,9 @@ M 版不提供通用状态修改，也不支持撤销/删除。管理员调用�
 | `INVALID_STATUS_TRANSITION` | 业务动作绕过集中状态机（T22 内部守卫） |
 | `STOCK_NOT_FOUND` / `STOCK_INSUFFICIENT` | 首次负向调整无库存身份 / 调整后为负 |
 | `SOURCE_ORDER_NOT_FOUND` | 成品库存引用的来源订单不存在 |
+| `FILE_REQUIRED` / `FILE_FIELD_INVALID` / `FILE_EMPTY` | 附件缺失、字段名错误或空文件 |
+| `INVALID_FILE_NAME` | 附件文件名包含路径穿越/分隔符/控制字符 |
+| `FILE_TOO_LARGE` | 附件超过配置上限（默认 5 MiB） |
+| `UNSUPPORTED_FILE_TYPE` / `MIME_MISMATCH` / `FILE_CONTENT_MISMATCH` | 扩展名、MIME 或 Magic bytes 不合法 |
+| `ATTACHMENT_WRITE_FAILED` | 附件写盘失败，可重试 |
 | `INTERNAL_ERROR` | 未预期服务端错误 |

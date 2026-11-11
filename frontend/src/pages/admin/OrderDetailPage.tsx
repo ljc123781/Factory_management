@@ -32,6 +32,7 @@ import type { Inspection } from './inspections/types';
 import type { PackingSummary } from './packing/types';
 import type { ShipmentSummary } from './shipping/types';
 import OrderTimeline from './orders/OrderTimeline';
+import OrderAttachments from './orders/OrderAttachments';
 
 export default function OrderDetailPage() {
   const { id = '' } = useParams();
@@ -575,6 +576,10 @@ export default function OrderDetailPage() {
                 />
               </div>
             ) : null}
+
+            <div style={{ marginTop: 16 }}>
+              <OrderAttachments orderId={order.id} />
+            </div>
 
             <Divider titlePlacement="start">产品明细</Divider>
             <Table<OrderItem>

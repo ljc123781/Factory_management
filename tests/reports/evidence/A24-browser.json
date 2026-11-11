@@ -1,0 +1,16 @@
+{
+  "checks": {
+    "uploadVisible": true,
+    "visibleAfterRefresh": true,
+    "downloadOwnershipUrl": true,
+    "fakePdfRejected": true,
+    "noGhostRow": true,
+    "downloadStatus": true,
+    "downloadMatchesBytes": true,
+    "downloadKeepsOriginalName": true,
+    "deleteHidesRow": true,
+    "deletedDownloadRejected": true,
+    "siteRoleDenied": true
+  },
+  "status": "PASS"
+}

@@ -92,6 +92,18 @@ export interface OrderProfit {
   };
 }
 
+export interface OrderAttachment {
+  id: string;
+  orderId: string;
+  originalName: string;
+  mimeType: string;
+  extension: string;
+  sizeBytes: number;
+  createdAt: string;
+  uploadedBy: { id: string; name: string; email: string } | null;
+  downloadUrl: string;
+}
+
 export interface OrderListResponse {
   data: OrderSummary[];
   pagination: { page: number; pageSize: number; total: number; totalPages: number };

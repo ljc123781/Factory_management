@@ -14,6 +14,7 @@ export default defineConfig({
     hookTimeout: 30_000,
     env: {
       NODE_ENV: 'test',
+      UPLOAD_DIR: './.tmp/uploads-test',
     },
   },
 });

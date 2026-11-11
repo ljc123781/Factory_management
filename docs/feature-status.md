@@ -1,6 +1,6 @@
 # 功能状态表（R01–R27）
 
-版本：v2.7 ｜ 更新：2026-11-11 ｜ 阶段：T01–T26（订单时间线、库存、利润）
+版本：v2.8 ｜ 更新：2026-11-11 ｜ 阶段：T01–T27（订单时间线、库存、利润、附件）
 说明：`未实现` 表示无可运行行为；`部分实现` 表示只有基础设施、尚不满足该条 M 的可观察验收；**不预填“已验收”**。F 全部未选做。
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
@@ -21,7 +21,7 @@
 | R14 成品库存 | M | 已实现（按 productKey 建账、名称/规格快照、可选来源订单、流水与页面） | `backend/src/routes/inventory.ts`、`backend/prisma/schema.prisma`、`frontend/src/pages/admin/InventoryPage.tsx`、`backend/tests/integration/inventory.test.ts` | 并发首建仅一身份、数量 2、两流水；幂等/并发由 T25 reliability 套件覆盖；不自动随发货扣减（M 口径） |
 | R15 利润 | M | 已实现（订单/采购/生产快照聚合、整数分、零销售与负毛利边界、管理员利润卡片与 A22 证据） | `backend/src/orders/profit.ts`、`backend/src/routes/orders.ts`、`frontend/src/pages/admin/OrderDetailPage.tsx`、`backend/tests/unit/profit.test.ts`、`backend/tests/integration/profit.test.ts`、`tests/reports/evidence/A22-browser.json` | 7 项后端测试；A22 销售 1250−采购 252−生产 120=878、毛利率 70.24%；采购 120 件/报工 100 件按实际数量计入；负毛利不归零、零销售毛利率 0；不写库存/会计凭证 |
 | R16 时间线与状态 | M | 已实现（13 类后端事件、操作者/资源/时间、集中状态守卫、九阶段投影、A23 证据） | `backend/src/orders/state.ts`、`backend/src/orders/events.ts`、`backend/src/orders/timeline.ts`、`backend/src/routes/orders.ts`、`frontend/src/pages/admin/orders/OrderTimeline.tsx`、`tests/reports/evidence/A23-browser.json` | 全流程 13 事件顺序/资源/操作者/时间通过；九阶段与电镀 N/A 通过；PATCH 409、非管理员 403；前端标签改名不改变投影；F 混合批次未选做 |
-| R17 附件 | M | 未实现 | — | T27 |
+| R17 附件 | M | 已实现（订单级单文件存档；PDF/PNG/JPG/JPEG/XLSX ≤5MiB；扩展名+MIME+Magic bytes 校验；UUID 存储键与防穿越；管理员上传/列表/下载/软删除；A24 证据） | `backend/src/routes/attachments.ts`、`backend/prisma/schema.prisma`、`frontend/src/pages/admin/orders/OrderAttachments.tsx`、`tests/reports/evidence/A24-browser.json` | A24 11 项通过：上传/刷新/下载字节/中文名/伪装拒绝/软删除/现场角色 403；集成测试 7 项覆盖跨订单 404、超限 413、路径穿越、审计 |
 | R18 导入 | M | 不提供（M 允许） | — | 用受控页面维护基础数据；A25 不执行 |
 | R19 导出 | M | 未实现 | — | T28 |
 | R20 通知 | M | 未实现 | — | T29 |

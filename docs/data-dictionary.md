@@ -1,7 +1,7 @@
 # 数据字典（身份、主数据、订单、生产、质检、包装、发货与库存）
 
-版本：v0.9（2026-11-11，T26 订单利润）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件。
+版本：v1.0（2026-11-11，T27 订单附件）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件、R17 订单附件。
 
 ## 约定
 
@@ -422,6 +422,24 @@ min(SUM(passedQuantity) - SUM(shipment.quantity),
 - 无行且正数时用 `INSERT ... ON CONFLICT DO UPDATE ... WHERE quantity + delta >= 0`；并发首建收敛到唯一身份。
 - 库存、流水、审计、幂等记录同事务；失败整体回滚。
 
+### OrderAttachment（订单附件）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `orderId` | text | 所属订单；订单删除级联 |
+| `originalName` | text | 原始文件名（NFC，≤200），仅元数据 |
+| `storageKey` | text | 唯一存储键：`orders/<orderId>/<uuid><ext>` |
+| `mimeType` | text | 归一后的声明 MIME |
+| `extension` | text | 小写扩展名，含点 |
+| `sizeBytes` | int | 实际字节数，>0 且 ≤ 配置上限 |
+| `uploadedById` | text | 上传管理员；账号有附件时 Restrict |
+| `createdAt` | timestamp | 上传时间 |
+| `deletedAt` | timestamp? | 软删除时间；空表示有效 |
+| `deletedById` | text? | 删除管理员；账号删除时 SetNull |
+
+索引：`(orderId, deletedAt)`、`(createdAt)`；`storageKey` 唯一。物理文件位于 `UPLOAD_DIR/orders/<orderId>/`，文件名由服务端 UUID 生成，原始名不参与路径。软删除只写时间与操作者并追加审计，物理文件保留。允许 PDF/PNG/JPG/JPEG/XLSX，默认上限 5 MiB；扩展名、MIME、Magic bytes 三层校验。
+
 ### AuditLog（审计）
 
 | 字段 | 类型 | 说明 |
@@ -462,3 +480,4 @@ min(SUM(passedQuantity) - SUM(shipment.quantity),
 | `20261108062538_t22_order_events` | 订单事件表、操作者/资源/状态快照与索引 |
 | `20261108072401_t24_inventory` | 配件库存、成品库存、库存流水与枚举 |
 | `20261108072412_t24_inventory_checks` | 非负、变动非零、前后等式、单一 owner、原因非空的 CHECK 约束 |
+| `20261111120736_t27_order_attachments` | 订单附件表、存储键唯一、软删除字段与查询索引 |

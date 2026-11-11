@@ -32,7 +32,7 @@ interface RequestOptions extends RequestInit {
 async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
   const { timeoutMs, ...fetchInit } = init;
   const headers = new Headers(fetchInit.headers);
-  if (fetchInit.body && !headers.has('content-type')) {
+  if (fetchInit.body && !(fetchInit.body instanceof FormData) && !headers.has('content-type')) {
     headers.set('content-type', 'application/json');
   }
 
@@ -89,6 +89,8 @@ export const api = {
       headers,
       timeoutMs,
     }),
+  postForm: <T>(path: string, form: FormData, timeoutMs?: number) =>
+    request<T>(path, { method: 'POST', body: form, timeoutMs }),
   patch: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
     request<T>(path, { method: 'PATCH', body: body === undefined ? undefined : JSON.stringify(body), headers }),
   del: <T>(path: string) => request<T>(path, { method: 'DELETE' }),

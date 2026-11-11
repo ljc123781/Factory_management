@@ -16,6 +16,7 @@ import { inspectionRoutes } from './routes/inspections.js';
 import { packingRoutes } from './routes/packings.js';
 import { shipmentRoutes } from './routes/shipments.js';
 import { inventoryRoutes } from './routes/inventory.js';
+import { attachmentRoutes } from './routes/attachments.js';
 
 export interface BuildAppOptions {
   logger?: boolean;
@@ -36,6 +37,9 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     credentials: true,
   });
   app.register(multipart, {
+    // Keep the client-supplied path so the route can explicitly reject traversal
+    // instead of silently normalizing it to a basename.
+    preservePath: true,
     limits: { fileSize: config.maxUploadBytes, files: 1 },
   });
 
@@ -54,6 +58,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.register(packingRoutes);
   app.register(shipmentRoutes);
   app.register(inventoryRoutes);
+  app.register(attachmentRoutes);
 
   app.get('/api/v1/health', async () => ({
     status: 'ok',

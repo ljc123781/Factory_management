@@ -221,6 +221,7 @@ model Order {
   packingRecords     PackingRecord[]
   shipments          Shipment[]
   events             OrderEvent[]
+  attachments        OrderAttachment[]
   productInventories ProductInventory[] @relation("ProductInventorySource")
 
   @@index([status, createdAt])
@@ -515,6 +516,8 @@ model AdminUser {
   shipments      Shipment[]      @relation("ShipmentShippedBy")
   orderEvents    OrderEvent[]
   inventoryLogs  InventoryLog[]
+  attachmentsUploaded OrderAttachment[] @relation("AttachmentUploader")
+  attachmentsDeleted  OrderAttachment[] @relation("AttachmentDeleter")
 
   @@index([role, active])
   @@index([departmentId])
@@ -675,4 +678,27 @@ model OrderEvent {
 
   @@index([orderId, createdAt])
   @@index([type, createdAt])
+}
+
+/// One archived order document. The physical file is named by a server-side UUID
+/// storage key; the original name is metadata only and is never used as a path.
+model OrderAttachment {
+  id           String    @id @default(uuid())
+  orderId      String
+  originalName String
+  storageKey   String    @unique
+  mimeType     String
+  extension    String
+  sizeBytes    Int
+  uploadedById String
+  createdAt    DateTime  @default(now())
+  deletedAt    DateTime?
+  deletedById  String?
+
+  order      Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  uploadedBy AdminUser  @relation("AttachmentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  deletedBy  AdminUser? @relation("AttachmentDeleter", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId, deletedAt])
+  @@index([createdAt])
 }
