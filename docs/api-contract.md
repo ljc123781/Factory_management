@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v1.0（2026-11-11，T27 订单附件）
+版本：v1.1（2026-11-11，T28 订单导出）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -792,6 +792,22 @@ M 版不提供通用状态修改，也不支持撤销/删除。管理员调用�
 | 415 | `FILE_CONTENT_MISMATCH` | Magic bytes 与声明类型不一致 |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | 请求不是 multipart |
 | 500 | `ATTACHMENT_WRITE_FAILED` | 磁盘写入失败，可重试 |
+
+## 导出（R19，M 版订单列表）
+
+### GET /api/v1/exports/:type
+
+- 当前仅 `type=orders`；其他类型 404 `NOT_FOUND`。
+- 仅管理员可访问；未登录 401，现场角色 403。
+- query：
+  - `search`（可选，≤100 字符）：匹配订单号、客户编码或客户名称，与订单列表一致。
+  - `status`（可选）：八种订单状态之一。
+- 不分页：一次读取所有匹配订单并生成文件；文件内容对应该次读取快照。
+- 成功 200，`Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`；`Content-Disposition: attachment; filename="orders-YYYYMMDD-HHmmss.xlsx"`；`Cache-Control: private, no-store`；`X-Content-Type-Options: nosniff`。
+- 工作表名“订单列表”，首行冻结；列固定为：订单号、客户编码、客户名称、交期、状态、产品编码、产品名称、规格、数量、单价（元）、订单金额（元）、创建时间。
+- 金额为数值单元格（元），单价/金额格式 `#,##0.00`；状态为中文标签；日期时间按 Asia/Shanghai。
+- 空结果仍返回合法 xlsx，仅保留表头，不写入样例或占位业务数据。
+- 多明细订单在 M 版不会出现；若数据异常为多明细，产品编码写“N 项”、名称/规格用“；”合并，数量与金额按合计导出。
 
 ## 错误码索引（当前）
 

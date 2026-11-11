@@ -1,0 +1,72 @@
+{
+  "startedAt": "2026-11-11T12:45:24.679Z",
+  "dataset": {
+    "orders": 33,
+    "amountCents": 4012500,
+    "exportedRows": 33,
+    "statusFilter": {
+      "status": "COMPLETED",
+      "label": "已完成",
+      "listTotal": 6,
+      "rows": 6,
+      "labels": [
+        "已完成",
+        "已完成",
+        "已完成",
+        "已完成",
+        "已完成",
+        "已完成"
+      ]
+    }
+  },
+  "checks": {
+    "exportIsXlsx": true,
+    "contentDisposition": true,
+    "noStore": true,
+    "headersExact": true,
+    "rowCountMatchesList": true,
+    "amountsMatchList": true,
+    "allOrderNumbersMatch": true,
+    "statusFilterMatches:COMPLETED": true,
+    "statusFilterCovered": true,
+    "emptyHasHeaderOnly": true,
+    "emptyHasNoSample": true,
+    "siteRoleDenied": true,
+    "anonymousDenied": true
+  },
+  "details": {
+    "contentDisposition": "attachment; filename=\"orders-20261111-204524.xlsx\"",
+    "rowCountMatchesList": {
+      "exported": 33,
+      "list": 33
+    },
+    "amountsMatchList": {
+      "exportedAmountCents": 4012500,
+      "listAmountCents": 4012500
+    },
+    "statusFilterMatches:COMPLETED": {
+      "status": "COMPLETED",
+      "label": "已完成",
+      "listTotal": 6,
+      "rows": 6,
+      "labels": [
+        "已完成",
+        "已完成",
+        "已完成",
+        "已完成",
+        "已完成",
+        "已完成"
+      ]
+    },
+    "emptyHasHeaderOnly": {
+      "rowCount": 1
+    },
+    "siteRoleDenied": {
+      "status": 403
+    },
+    "anonymousDenied": {
+      "status": 401
+    }
+  },
+  "status": "PASS"
+}

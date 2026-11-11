@@ -17,6 +17,7 @@ import { packingRoutes } from './routes/packings.js';
 import { shipmentRoutes } from './routes/shipments.js';
 import { inventoryRoutes } from './routes/inventory.js';
 import { attachmentRoutes } from './routes/attachments.js';
+import { exportRoutes } from './routes/exports.js';
 
 export interface BuildAppOptions {
   logger?: boolean;
@@ -59,6 +60,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.register(shipmentRoutes);
   app.register(inventoryRoutes);
   app.register(attachmentRoutes);
+  app.register(exportRoutes);
 
   app.get('/api/v1/health', async () => ({
     status: 'ok',

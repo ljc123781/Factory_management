@@ -1,4 +1,4 @@
-import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { DownloadOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Input, Select, Space, Table, Typography, type TableColumnsType } from 'antd';
 import { useEffect, useState } from 'react';
@@ -35,6 +35,12 @@ export default function OrdersPage() {
       return api.get<OrderListResponse>(`/orders?${params.toString()}`);
     },
   });
+
+  const exportParams = new URLSearchParams();
+  if (search) exportParams.set('search', search);
+  if (status) exportParams.set('status', status);
+  const exportQuery = exportParams.toString();
+  const exportHref = `/api/v1/exports/orders${exportQuery ? `?${exportQuery}` : ''}`;
 
   const columns: TableColumnsType<OrderSummary> = [
     {
@@ -107,6 +113,14 @@ export default function OrdersPage() {
         <Space>
           <Button icon={<ReloadOutlined />} onClick={() => void query.refetch()} loading={query.isFetching}>
             刷新
+          </Button>
+          <Button
+            icon={<DownloadOutlined />}
+            href={exportHref}
+            title="按当前搜索与状态导出全部匹配订单"
+            data-testid="orders-export"
+          >
+            导出 xlsx
           </Button>
           <Link to="/admin/orders/new">
             <Button type="primary" icon={<PlusOutlined />}>

@@ -18,6 +18,18 @@ export const ORDER_ACTIONS = [
 
 export type OrderAction = (typeof ORDER_ACTIONS)[number];
 
+/** Chinese labels used by exports and server-side summaries. */
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  PENDING_PURCHASE: '待采购',
+  PURCHASING: '采购中',
+  IN_PRODUCTION: '生产中',
+  PENDING_QC: '待质检',
+  QC_DONE: '质检完成',
+  PACKING: '包装中',
+  SHIPPING: '发货中',
+  COMPLETED: '已完成',
+};
+
 export interface OrderAggregates {
   purchasedTotal: number;
   arrivedTotal: number;

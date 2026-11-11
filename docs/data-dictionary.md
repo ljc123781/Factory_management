@@ -1,7 +1,7 @@
 # 数据字典（身份、主数据、订单、生产、质检、包装、发货与库存）
 
-版本：v1.0（2026-11-11，T27 订单附件）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件、R17 订单附件。
+版本：v1.1（2026-11-11，T28 订单导出）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件、R17 订单附件、R19 订单导出。
 
 ## 约定
 
@@ -439,6 +439,13 @@ min(SUM(passedQuantity) - SUM(shipment.quantity),
 | `deletedById` | text? | 删除管理员；账号删除时 SetNull |
 
 索引：`(orderId, deletedAt)`、`(createdAt)`；`storageKey` 唯一。物理文件位于 `UPLOAD_DIR/orders/<orderId>/`，文件名由服务端 UUID 生成，原始名不参与路径。软删除只写时间与操作者并追加审计，物理文件保留。允许 PDF/PNG/JPG/JPEG/XLSX，默认上限 5 MiB；扩展名、MIME、Magic bytes 三层校验。
+
+### 订单导出（R19，派生只读）
+
+- 不新增表：导出是一次 `Order + OrderItem` 读取的内存快照，复用订单列表的 `search/status` 条件。
+- 行数等于匹配订单数（不是明细行数）；金额为各明细 `quantity × unitPriceCents` 的合计，文件单元格按元显示，数据库仍以整数分保存。
+- 列中的产品、规格、数量取订单明细快照；M 版每单一条明细。空结果只保留表头，不写样例数据。
+- 导出不改变库存、不写审计业务事件；只由管理员触发，响应禁止缓存。
 
 ### AuditLog（审计）
 
