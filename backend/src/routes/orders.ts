@@ -9,6 +9,7 @@ import { nextOrderNo, shanghaiDateKey } from '../orders/order-number.js';
 import { deriveAllowedActions } from '../orders/state.js';
 import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
 import { buildOrderStages } from '../orders/timeline.js';
+import { computeProfit } from '../orders/profit.js';
 
 /**
  * Order creation and read APIs (R03 M).
@@ -353,6 +354,70 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
             },
             order.events.map((event) => ({ type: event.type, createdAt: event.createdAt })),
           ),
+        },
+      };
+    },
+  );
+
+  app.get(
+    '/api/v1/orders/:id/profit',
+    { preHandler: [requireRole('ADMIN')] },
+    async (request) => {
+      const params = z.object({ id: uuidSchema }).parse(request.params);
+      const order = await prisma.order.findUnique({
+        where: { id: params.id },
+        include: {
+          items: true,
+          purchaseOrders: { include: { items: true } },
+          productionOrders: { include: { feedbacks: true } },
+        },
+      });
+      if (!order) throw notFound('订单不存在');
+
+      const orderItems = order.items.map((item) => ({
+        id: item.id,
+        productCode: item.productCode,
+        productName: item.productName,
+        quantity: item.quantity,
+        unitPriceCents: item.unitPriceCents,
+        amountCents: item.quantity * item.unitPriceCents,
+      }));
+      const purchaseItems = order.purchaseOrders.flatMap((purchase) =>
+        purchase.items.map((item) => ({
+          id: item.id,
+          purchaseNo: purchase.purchaseNo,
+          partCode: item.partCode,
+          partName: item.partName,
+          quantity: item.quantity,
+          unitPriceCents: item.unitPriceCents,
+          amountCents: item.quantity * item.unitPriceCents,
+        })),
+      );
+      const productionFeedbacks = order.productionOrders.flatMap((task) =>
+        task.feedbacks.map((feedback) => ({
+          id: feedback.id,
+          productionOrderId: task.id,
+          processName: task.processName,
+          quantity: feedback.quantity,
+          processUnitPriceCents: task.processUnitPriceCents,
+          amountCents: feedback.quantity * task.processUnitPriceCents,
+        })),
+      );
+
+      const salesCents = orderItems.reduce((total, item) => total + item.amountCents, 0);
+      const purchaseCents = purchaseItems.reduce((total, item) => total + item.amountCents, 0);
+      const productionCents = productionFeedbacks.reduce((total, item) => total + item.amountCents, 0);
+      const profit = computeProfit({ salesCents, purchaseCents, productionCents });
+
+      return {
+        data: {
+          orderId: order.id,
+          orderNo: order.orderNo,
+          status: order.status,
+          ...profit,
+          calculatedAt: new Date().toISOString(),
+          disclaimer: '按订单、采购与生产反馈快照计算的订单毛利，不等同于最终财务利润。',
+          basis: { orderItems, purchaseItems, productionFeedbacks },
         },
       };
     },

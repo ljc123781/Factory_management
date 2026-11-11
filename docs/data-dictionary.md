@@ -1,6 +1,6 @@
 # 数据字典（身份、主数据、订单、生产、质检、包装、发货与库存）
 
-版本：v0.8（2026-11-08，T24 手工库存）｜ 对应实现：`backend/prisma/schema.prisma`
+版本：v0.9（2026-11-11，T26 订单利润）｜ 对应实现：`backend/prisma/schema.prisma`
 范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件。
 
 ## 约定
@@ -176,6 +176,23 @@
 ### 时间线投影
 
 时间线不是独立事实表，而是 `Order.status + 业务记录累计 + OrderEvent` 的只读投影。九阶段顺序固定为 `ORDER → PURCHASE → ARRIVAL → PRODUCTION → QC → PACKING → SHIPPING → COMPLETED → ELECTROPLATING`；`ELECTROPLATING` 恒为 `NOT_APPLICABLE`，不生成完成事件。阶段状态不依赖前端中文标签。
+
+### 订单利润口径（派生，无独立表）
+
+R15 的订单利润是只读聚合，不新增 `Profit` 表，也不改写任何业务记录：
+
+| 组成 | 来源 | 计算 |
+| --- | --- | --- |
+| 销售额 | `OrderItem` 建单快照 | Σ `quantity × unitPriceCents` |
+| 采购成本 | `PurchaseItem` | Σ `quantity × unitPriceCents`；按实际采购量计入，不按订单量分摊 |
+| 生产成本 | `ProductionFeedback` × `ProductionOrder.processUnitPriceCents` | Σ 有效报工数量 × 工序单价 |
+| 订单毛利 | 以上三项 | 销售额 − 采购成本 − 生产成本 |
+
+- 金额全部为整数分；毛利允许为负，不归零、不截断。
+- 毛利率按基点计算：`Math.round(毛利 × 10000 ÷ 销售额)`，再除以 100 得到百分比；销售额为 0 时毛利率为 0，禁止 `NaN`。
+- 采购 120 件、报工 100 件时分别按 120 和 100 计入，不做库存或损耗假设。
+- 利润不触发库存变动、不写审计、不生成会计凭证；响应固定带“不等同于最终财务利润”的免责声明。
+- 数据一致性来自读取时的快照字段，不依赖实时重算主数据价格。
 
 ## 采购
 

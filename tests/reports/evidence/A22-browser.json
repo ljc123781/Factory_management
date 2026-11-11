@@ -1,0 +1,22 @@
+{
+  "checks": {
+    "apiGrossProfit": true,
+    "apiMargin": true,
+    "profitSectionVisible": true,
+    "sales": true,
+    "purchase": true,
+    "production": true,
+    "gross": true,
+    "margin": true,
+    "disclaimer": true
+  },
+  "values": {
+    "sales": "¥1,250.00",
+    "purchase": "¥252.00",
+    "production": "¥120.00",
+    "gross": "¥878.00",
+    "margin": "70.24%",
+    "disclaimer": "销售额¥1,250.00采购成本¥252.00生产成本¥120.00订单毛利¥878.00毛利率70.24%计算时间2026/11/11 19:55按订单、采购与生产反馈快照计算的订单毛利，不等同于最终财务利润。销售额取订单明细快照；采购成本取采购明细；生产成本取已报工数量 × 工序单价。金额全程按整数分聚合。"
+  },
+  "status": "PASS"
+}

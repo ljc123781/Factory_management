@@ -51,6 +51,47 @@ export interface OrderDetail {
   items: OrderItem[];
 }
 
+export interface OrderProfit {
+  orderId: string;
+  orderNo: string;
+  status: OrderStatus;
+  salesCents: number;
+  purchaseCents: number;
+  productionCents: number;
+  grossProfitCents: number;
+  grossMarginBasisPoints: number;
+  grossMarginPercent: number;
+  calculatedAt: string;
+  disclaimer: string;
+  basis: {
+    orderItems: Array<{
+      id: string;
+      productCode: string;
+      productName: string;
+      quantity: number;
+      unitPriceCents: number;
+      amountCents: number;
+    }>;
+    purchaseItems: Array<{
+      id: string;
+      purchaseNo: string;
+      partCode: string;
+      partName: string;
+      quantity: number;
+      unitPriceCents: number;
+      amountCents: number;
+    }>;
+    productionFeedbacks: Array<{
+      id: string;
+      productionOrderId: string;
+      processName: string;
+      quantity: number;
+      processUnitPriceCents: number;
+      amountCents: number;
+    }>;
+  };
+}
+
 export interface OrderListResponse {
   data: OrderSummary[];
   pagination: { page: number; pageSize: number; total: number; totalPages: number };

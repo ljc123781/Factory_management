@@ -25,7 +25,7 @@ import { ErrorState } from '../../components/AsyncState';
 import { ApiError, api } from '../../lib/api';
 import { formatYuan, parseYuanToCents } from '../../lib/money';
 import { OrderStatusTag, formatBusinessDate, formatBusinessDateTime } from './orders/shared';
-import type { OrderDetail, OrderItem } from './orders/types';
+import type { OrderDetail, OrderItem, OrderProfit } from './orders/types';
 import type { PurchaseOrder } from './purchases/types';
 import type { OrderOperationSummary, ProductionTask } from './production/types';
 import type { Inspection } from './inspections/types';
@@ -79,6 +79,11 @@ export default function OrderDetailPage() {
   const shipment = useQuery({
     queryKey: ['shipment-summary', id],
     queryFn: () => api.get<{ data: ShipmentSummary }>(`/orders/${id}/shipment-summary`),
+    enabled: Boolean(id),
+  });
+  const profit = useQuery({
+    queryKey: ['order-profit', id],
+    queryFn: () => api.get<{ data: OrderProfit }>(`/orders/${id}/profit`),
     enabled: Boolean(id),
   });
   const departments = useQuery({
@@ -497,6 +502,79 @@ export default function OrderDetailPage() {
             ) : (
               <Typography.Text type="secondary">包装完成并触发发货后，物流即可登记发货。</Typography.Text>
             )}
+
+            <Divider titlePlacement="start">利润</Divider>
+            {profit.isLoading ? (
+              <Typography.Text type="secondary">加载利润…</Typography.Text>
+            ) : profit.error ? (
+              <Space>
+                <Typography.Text type="danger">利润加载失败</Typography.Text>
+                <Button size="small" onClick={() => void profit.refetch()}>
+                  重试
+                </Button>
+              </Space>
+            ) : profit.data ? (
+              <div data-testid="order-profit">
+                <Descriptions
+                  bordered
+                  size="small"
+                  column={{ xs: 1, sm: 2, lg: 3 }}
+                  items={[
+                    {
+                      key: 'sales',
+                      label: '销售额',
+                      children: <span data-testid="profit-sales">{formatYuan(profit.data.data.salesCents)}</span>,
+                    },
+                    {
+                      key: 'purchase',
+                      label: '采购成本',
+                      children: <span data-testid="profit-purchase">{formatYuan(profit.data.data.purchaseCents)}</span>,
+                    },
+                    {
+                      key: 'production',
+                      label: '生产成本',
+                      children: (
+                        <span data-testid="profit-production">{formatYuan(profit.data.data.productionCents)}</span>
+                      ),
+                    },
+                    {
+                      key: 'gross',
+                      label: '订单毛利',
+                      children: (
+                        <Typography.Text
+                          data-testid="profit-gross"
+                          strong
+                          type={profit.data.data.grossProfitCents < 0 ? 'danger' : undefined}
+                        >
+                          {formatYuan(profit.data.data.grossProfitCents)}
+                        </Typography.Text>
+                      ),
+                    },
+                    {
+                      key: 'margin',
+                      label: '毛利率',
+                      children: (
+                        <span data-testid="profit-margin">
+                          {profit.data.data.grossMarginPercent.toFixed(2)}%
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'calculatedAt',
+                      label: '计算时间',
+                      children: formatBusinessDateTime(profit.data.data.calculatedAt),
+                    },
+                  ]}
+                />
+                <Alert
+                  style={{ marginTop: 12 }}
+                  type="info"
+                  showIcon
+                  message={profit.data.data.disclaimer}
+                  description="销售额取订单明细快照；采购成本取采购明细；生产成本取已报工数量 × 工序单价。金额全程按整数分聚合。"
+                />
+              </div>
+            ) : null}
 
             <Divider titlePlacement="start">产品明细</Divider>
             <Table<OrderItem>

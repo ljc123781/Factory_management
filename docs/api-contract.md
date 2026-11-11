@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v0.8（2026-11-08，T24 手工库存）
+版本：v0.9（2026-11-11，T26 订单利润）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -272,6 +272,43 @@
 - `ELECTROPLATING` 在 M 版恒为 `NOT_APPLICABLE`，且事件流中不会出现任何电镀类型事件。
 - 事件类型：`ORDER_CREATED`、`PURCHASE_CREATED`、`ARRIVAL_RECORDED`、`PRODUCTION_DISPATCHED`、`PRODUCTION_REPORTED`、`QC_DISPATCHED`、`QC_RECORDED`、`QC_PASSED`、`PACKING_DISPATCHED`、`PACKING_RECORDED`、`SHIPMENT_TRIGGERED`、`SHIPMENT_RECORDED`、`ORDER_COMPLETED`。
 - 非管理员 403；订单不存在 404。
+
+### GET /api/v1/orders/:id/profit
+
+仅管理员；按订单、采购、生产快照计算订单毛利。金额全部为整数分，聚合过程不经过浮点。
+
+```json
+{
+  "data": {
+    "orderId": "uuid",
+    "orderNo": "ORD-20261111-0001",
+    "status": "COMPLETED",
+    "salesCents": 125000,
+    "purchaseCents": 25200,
+    "productionCents": 12000,
+    "grossProfitCents": 87800,
+    "grossMarginBasisPoints": 7024,
+    "grossMarginPercent": 70.24,
+    "calculatedAt": "2026-11-11T11:55:00.000Z",
+    "disclaimer": "按订单、采购与生产反馈快照计算的订单毛利，不等同于最终财务利润。",
+    "basis": {
+      "orderItems": [{ "id": "uuid", "quantity": 100, "unitPriceCents": 1250, "amountCents": 125000 }],
+      "purchaseItems": [{ "id": "uuid", "quantity": 120, "unitPriceCents": 210, "amountCents": 25200 }],
+      "productionFeedbacks": [{ "id": "uuid", "quantity": 100, "processUnitPriceCents": 120, "amountCents": 12000 }]
+    }
+  }
+}
+```
+
+计算口径：
+
+- 销售额 = Σ 订单明细 `quantity × unitPriceCents`（建单快照）。
+- 采购成本 = Σ 采购明细 `quantity × unitPriceCents`；采购 120 件、报工 100 件时按实际采购量计入，不做分摊。
+- 生产成本 = Σ 有效报工 `quantity × 生产任务 processUnitPriceCents`。
+- 毛利 = 销售额 − 采购成本 − 生产成本；负毛利原样返回，不归零。
+- 毛利率基点 = `Math.round(毛利 × 10000 ÷ 销售额)`；销售额为 0 时毛利率返回 0，避免除零和 `NaN`。
+- `disclaimer` 固定说明这是订单口径毛利，不等同于最终财务利润；接口不写库存、不生成会计凭证。
+- 权限：非管理员 403；订单不存在 404。
 
 ### PATCH /api/v1/orders/:id
 
