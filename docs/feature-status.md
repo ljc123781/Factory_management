@@ -29,7 +29,7 @@
 | R22 异常 | M | 未实现 | — | T31 |
 | R23 审计 | M | 未实现 | — | T32 |
 | R24 重试与弱网 | M | 部分实现（到货登记超时/中断后显示结果未知，保留幂等键并支持查询/同键重试；其他写接口尚未统一接入） | `frontend/src/lib/api.ts`、`frontend/src/pages/tablet/LogisticsPage.tsx`、`backend/src/routes/arrivals.ts` | A07 已覆盖到货场景；全站级弱网重试与提示待 T22/T25 |
-| R25 可靠性 | M | 部分实现（配置校验、统一错误、幂等执行器、审计、金额工具、真实 HTTP 测试基建；到货写入已接入幂等与行锁，页面支持未知结果恢复） | `backend/src/common/idempotency.ts`、`audit.ts`、`money.ts`、`backend/src/routes/arrivals.ts`、`frontend/src/pages/tablet/LogisticsPage.tsx`、`tests/integration/helper.ts` | 到货同键重放/异体 409/并发单行/超时恢复已验证；其余业务事务与并发套件待 T24–T25 |
+| R25 可靠性 | M | 已实现（配置校验、统一错误、幂等执行器、审计、金额工具、真实 DB 事务；T25 增加 20 轮并发扣减/首建、同键并发、A32 故障注入套件） | `backend/src/common/idempotency.ts`、`audit.ts`、`backend/tests/integration/reliability.test.ts`、`inventory.test.ts` | T25 22 文件 198 项通过；A19/A20/A32 已覆盖 |
 | R26 环境交付 | M | 部分实现（干净安装、真实 DB、迁移已通） | `scripts/install-db.ps1`、`scripts/verify.ps1` | 备份恢复未做（T33）；A33/A34 未执行 |
 | R27 AI 与文档 | M | 部分实现（README/AGENTS/CONSTRAINTS/plan/todo/报告） | 根目录与 `tests/reports/` | PRD、接口/数据/权限/状态文档、完整测试记录未齐（T35） |
 

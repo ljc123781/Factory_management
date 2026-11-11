@@ -32,7 +32,7 @@
 | T22 | 状态机/时间线/动作守卫 + A23 | R16 | 已完成 |
 | T23 | 现场四队列（物流/生产/品控/包装） | R01/R07 | 已完成 |
 | T24 | 库存原子调整 + 首建唯一 + 流水 | R13/R14 | 已完成 |
-| T25 | 幂等/并发测试套件 + A32 | R25 | 未开始 |
+| T25 | 幂等/并发测试套件 + A32 | R25 | 已完成 |
 | T26 | 利润（整数分口径）+ A22 | R15 | 未开始 |
 | T27 | 附件上传下载与鉴权 + A24 | R17 | 未开始 |
 | T28 | 订单 xlsx 导出 + A26 | R19 | 未开始 |
@@ -45,6 +45,17 @@
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
 
+## T25：幂等与并发可靠性（已完成）
+
+- [x] 新增 `backend/tests/integration/reliability.test.ts`，真实 HTTP + PostgreSQL，无业务 mock
+- [x] 20 轮并发 `-7/-7`：每轮一成功一 409，终值 3，仅一笔成功扣减流水
+- [x] 20 轮成品并发首建 `+1/+1`：每轮仅一个身份，终值 2，两笔流水
+- [x] 10 轮同键并发：只执行一次，一条幂等记录，数量只增加一次
+- [x] A32：`InventoryLog` 触发器注入数据库异常，库存/流水/审计/幂等一并回滚；恢复后同键重试成功
+- [x] `backend/package.json` 增加 `test:reliability`
+- [x] 全量回归 22 文件 198 项通过（107.35s）
+- [x] `tests/reports/T25-reliability.md`；功能状态 R25 更新
+
 ## T24：手工库存（已完成）
 
 - [x] `PartInventory`（partId 唯一）、`ProductInventory`（productKey 唯一）、`InventoryLog`（追加流水）模型与关系
@@ -55,7 +66,7 @@
 - [x] 已有行条件 UPDATE + 首建 `INSERT ... ON CONFLICT DO UPDATE`；库存、流水、审计、幂等同事务
 - [x] 8 项集成测试：列表/搜索、首建、负向、扣减不足、幂等、并发 -7、成品并发首建、权限与流水
 - [x] 管理端 `/admin/inventory`：配件/成品切换、搜索、调整 Modal、流水 Drawer、手工维护提示
-- [x] A18–A20 浏览器证据 6 项通过；截图 4 张；`A18-A20-browser.json` 为 PASS
+- [x] A18 浏览器证据 14 项通过；截图 3 张；`A18-browser.json` 为 PASS；A19/A20 由集成测试覆盖
 - [x] `tests/reports/T24-inventory.md`；API 合同 v0.8、数据字典 v0.8、功能状态 v2.6
 
 ## T23：四个现场队列（已完成）
