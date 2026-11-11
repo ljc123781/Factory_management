@@ -1,6 +1,6 @@
 # 功能状态表（R01–R27）
 
-版本：v2.9 ｜ 更新：2026-11-11 ｜ 阶段：T01–T28（订单时间线、库存、利润、附件、导出）
+版本：v3.0 ｜ 更新：2026-11-11 ｜ 阶段：T01–T29（订单时间线、库存、利润、附件、导出、通知）
 说明：`未实现` 表示无可运行行为；`部分实现` 表示只有基础设施、尚不满足该条 M 的可观察验收；**不预填“已验收”**。F 全部未选做。
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
@@ -24,7 +24,7 @@
 | R17 附件 | M | 已实现（订单级单文件存档；PDF/PNG/JPG/JPEG/XLSX ≤5MiB；扩展名+MIME+Magic bytes 校验；UUID 存储键与防穿越；管理员上传/列表/下载/软删除；A24 证据） | `backend/src/routes/attachments.ts`、`backend/prisma/schema.prisma`、`frontend/src/pages/admin/orders/OrderAttachments.tsx`、`tests/reports/evidence/A24-browser.json` | A24 11 项通过：上传/刷新/下载字节/中文名/伪装拒绝/软删除/现场角色 403；集成测试 7 项覆盖跨订单 404、超限 413、路径穿越、审计 |
 | R18 导入 | M | 不提供（M 允许） | — | 用受控页面维护基础数据；A25 不执行 |
 | R19 导出 | M | 已实现（管理员订单列表 xlsx 导出；复用 search/status 快照；金额/行数与列表一致；空结果仅表头；A26 证据） | `backend/src/routes/exports.ts`、`frontend/src/pages/admin/OrdersPage.tsx`、`backend/tests/integration/export.test.ts`、`tests/reports/evidence/A26-export.json` | 33 张订单/¥40,125.00 与列表一致；已完成筛选 6 行；空搜索仅表头；现场角色 403、匿名 401；6 项集成测试通过 |
-| R20 通知 | M | 未实现 | — | T29 |
+| R20 通知 | M | 已实现（13 类订单事件同事务生成管理员通知；按接收人隔离、未读计数、幂等标记已读；A27 证据） | `backend/src/notifications/`、`backend/src/routes/notifications.ts`、`backend/prisma/schema.prisma`、`frontend/src/pages/admin/NotificationsPage.tsx`、`tests/reports/evidence/A27-notifications.json` | A27 13 项通过：新订单全流程 13 条、到货重放不新增、UI 未读 13→12、API 列表/未读一致、现场 403；集成测试 4 项覆盖唯一性/幂等/跨接收人 |
 | R21 看板 | M | 部分实现（仅健康状态页） | `frontend/src/pages/admin/DashboardPage.tsx` | 业务统计未做（T30） |
 | R22 异常 | M | 未实现 | — | T31 |
 | R23 审计 | M | 未实现 | — | T32 |

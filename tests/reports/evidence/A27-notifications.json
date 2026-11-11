@@ -1,0 +1,19 @@
+{
+  "orderId": "35de1a73-e957-4930-b6c6-3776102ad9f2",
+  "orderNo": "ORD-20261111-0002",
+  "checks": {
+    "thirteenNotifications": true,
+    "arrivalNotificationPresent": true,
+    "replayNoDuplicate": true,
+    "unreadMatchesList": true,
+    "uiAllRows": true,
+    "uiArrivalVisible": true,
+    "uiOrderLink": true,
+    "uiUnreadBefore": true,
+    "uiUnreadAfter": true,
+    "uiMarkedRead": true,
+    "apiUnreadAfter": true,
+    "apiUnreadListMatches": true,
+    "siteRoleDenied": true
+  }
+}

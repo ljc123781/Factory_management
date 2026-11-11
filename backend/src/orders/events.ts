@@ -1,4 +1,5 @@
-import type { OrderStatus, Prisma, Role } from '@prisma/client';
+import type { OrderEvent, OrderStatus, Prisma, Role } from '@prisma/client';
+import { notificationMessage } from '../notifications/messages.js';
 
 export const ORDER_EVENT_TYPES = {
   ORDER_CREATED: 'ORDER_CREATED',
@@ -36,8 +37,11 @@ export interface RecordOrderEventInput {
  * client that writes the business record, so a rolled-back action leaves no
  * event and a committed action always has its event.
  */
-export async function recordOrderEvent(tx: Prisma.TransactionClient, input: RecordOrderEventInput): Promise<void> {
-  await tx.orderEvent.create({
+export async function recordOrderEvent(
+  tx: Prisma.TransactionClient,
+  input: RecordOrderEventInput,
+): Promise<OrderEvent> {
+  const event = await tx.orderEvent.create({
     data: {
       orderId: input.orderId,
       type: input.type,
@@ -51,4 +55,35 @@ export async function recordOrderEvent(tx: Prisma.TransactionClient, input: Reco
       ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
     },
   });
+
+  // Notifications are facts derived from this event, inside the same
+  // transaction. One row per active administrator, protected by the
+  // (recipientId, eventId) unique key so a retry cannot create a duplicate.
+  const [order, admins] = await Promise.all([
+    tx.order.findUnique({
+      where: { id: input.orderId },
+      select: { orderNo: true, customerName: true },
+    }),
+    tx.adminUser.findMany({
+      where: { role: 'ADMIN', active: true },
+      select: { id: true },
+    }),
+  ]);
+
+  if (order && admins.length > 0) {
+    const copy = notificationMessage(event.type, order.orderNo, order.customerName, event.quantity);
+    await tx.notification.createMany({
+      data: admins.map((admin) => ({
+        recipientId: admin.id,
+        eventId: event.id,
+        orderId: event.orderId,
+        type: event.type,
+        title: copy.title,
+        body: copy.body,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  return event;
 }

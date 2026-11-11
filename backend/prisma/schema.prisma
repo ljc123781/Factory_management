@@ -222,6 +222,7 @@ model Order {
   shipments          Shipment[]
   events             OrderEvent[]
   attachments        OrderAttachment[]
+  notifications      Notification[]
   productInventories ProductInventory[] @relation("ProductInventorySource")
 
   @@index([status, createdAt])
@@ -515,6 +516,7 @@ model AdminUser {
   packingRecords PackingRecord[] @relation("PackingPackedBy")
   shipments      Shipment[]      @relation("ShipmentShippedBy")
   orderEvents    OrderEvent[]
+  notifications  Notification[] @relation("NotificationRecipient")
   inventoryLogs  InventoryLog[]
   attachmentsUploaded OrderAttachment[] @relation("AttachmentUploader")
   attachmentsDeleted  OrderAttachment[] @relation("AttachmentDeleter")
@@ -673,11 +675,38 @@ model OrderEvent {
   metadata     Json?
   createdAt    DateTime     @default(now())
 
-  order Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  actor AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  order         Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actor         AdminUser?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  notifications Notification[]
 
   @@index([orderId, createdAt])
   @@index([type, createdAt])
+}
+
+/// One persistent notification per administrator per source event. The
+/// recipient/event pair is unique, so retries and replayed commands can never
+/// create a second unread row. Notifications are written in the same transaction
+/// as the business event and are never inferred from audit logs.
+model Notification {
+  id          String    @id @default(uuid())
+  recipientId String
+  eventId     String
+  orderId     String
+  type        String
+  title       String
+  body        String
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  recipient AdminUser  @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  event     OrderEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientId, eventId])
+  @@index([recipientId, readAt, createdAt])
+  @@index([recipientId, createdAt])
+  @@index([orderId])
+  @@index([eventId])
 }
 
 /// One archived order document. The physical file is named by a server-side UUID

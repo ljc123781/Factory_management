@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v1.1（2026-11-11，T28 订单导出）
+版本：v1.2（2026-11-11，T29 通知）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -808,6 +808,31 @@ M 版不提供通用状态修改，也不支持撤销/删除。管理员调用�
 - 金额为数值单元格（元），单价/金额格式 `#,##0.00`；状态为中文标签；日期时间按 Asia/Shanghai。
 - 空结果仍返回合法 xlsx，仅保留表头，不写入样例或占位业务数据。
 - 多明细订单在 M 版不会出现；若数据异常为多明细，产品编码写“N 项”、名称/规格用“；”合并，数量与金额按合计导出。
+
+## 通知（R20，M 版关键事件通知）
+
+订单事件与通知在同一事务写入；13 类订单事件各生成一条通知，接收人为所有启用中的管理员。通知按接收人隔离，非管理员一律 403。通知标题/正文是事件发生时的快照，后续修改中文标签不会回写。
+
+### GET /api/v1/notifications
+
+- 仅管理员；接收人取自会话，不接受 `recipientId` 参数。
+- query：`page`（默认 1）、`pageSize`（默认 20，上限 100）、`unreadOnly`（可选，`true` 时只返回未读）。
+- 按 `createdAt` 倒序；`meta` 返回 `page/pageSize/total/unreadCount`，`unreadCount` 是当前接收人的全量未读数，不受 `unreadOnly` 影响。
+- 成功 200：`{ data: [Notification], meta, requestId }`。
+
+### GET /api/v1/notifications/unread-count
+
+- 仅管理员；返回 `{ data: { unreadCount }, requestId }`，与列表 `meta.unreadCount` 同一口径。
+
+### POST /api/v1/notifications/:id/read
+
+- 仅管理员；只能操作当前接收人的通知，跨接收人或不存在返回 404。
+- 已读通知再次调用幂等，不改 `readAt`，仍返回该通知与最新未读数。
+- 成功 200：`{ data: Notification, meta: { unreadCount }, requestId }`。
+
+### 通知字段
+
+`id`、`recipientId`、`eventId`、`orderId`、`type`（OrderEvent 类型）、`title`、`body`、`readAt`（未读为 null）、`createdAt`。
 
 ## 错误码索引（当前）
 

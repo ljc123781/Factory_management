@@ -1,7 +1,7 @@
-# 数据字典（身份、主数据、订单、生产、质检、包装、发货与库存）
+# 数据字典（身份、主数据、订单、生产、质检、包装、发货、库存与通知）
 
-版本：v1.1（2026-11-11，T28 订单导出）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件、R17 订单附件、R19 订单导出。
+版本：v1.2（2026-11-11，T29 通知）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件、R17 订单附件、R19 订单导出、R20 通知。
 
 ## 约定
 
@@ -447,6 +447,23 @@ min(SUM(passedQuantity) - SUM(shipment.quantity),
 - 列中的产品、规格、数量取订单明细快照；M 版每单一条明细。空结果只保留表头，不写样例数据。
 - 导出不改变库存、不写审计业务事件；只由管理员触发，响应禁止缓存。
 
+### Notification（通知，R20）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `recipientId` | text | 接收管理员；账号删除级联 |
+| `eventId` | text | 对应 OrderEvent；事件删除级联 |
+| `orderId` | text | 关联订单；订单删除级联 |
+| `type` | text | 事件类型（13 类之一） |
+| `title` / `body` | text | 事件发生时的中文标题/正文快照 |
+| `readAt` | timestamp? | 当前接收人的已读时间；空表示未读 |
+| `createdAt` | timestamp | 生成时间 |
+
+唯一约束：`(recipientId, eventId)`，同一接收人对同一事件最多一条。索引：`(recipientId, readAt, createdAt)`、`(recipientId, createdAt)`、`(orderId)`、`(eventId)`。
+
+生成规则：`recordOrderEvent` 与 OrderEvent 同事务，为所有 `active` 管理员批量 `createMany({ skipDuplicates: true })`；事件重放不新增事件，因此不新增通知。标记已读只写当前接收人的 `readAt`，重复调用幂等；通知不是审计日志，不替代 AuditLog。
+
 ### AuditLog（审计）
 
 | 字段 | 类型 | 说明 |
@@ -488,3 +505,4 @@ min(SUM(passedQuantity) - SUM(shipment.quantity),
 | `20261108072401_t24_inventory` | 配件库存、成品库存、库存流水与枚举 |
 | `20261108072412_t24_inventory_checks` | 非负、变动非零、前后等式、单一 owner、原因非空的 CHECK 约束 |
 | `20261111120736_t27_order_attachments` | 订单附件表、存储键唯一、软删除字段与查询索引 |
+| `20261111130209_t29_notifications` | 通知表、接收人+事件唯一、未读/列表查询索引 |

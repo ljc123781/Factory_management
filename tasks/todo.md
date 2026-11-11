@@ -36,7 +36,7 @@
 | T26 | 利润（整数分口径）+ A22 | R15 | 已完成 |
 | T27 | 附件上传下载与鉴权 + A24 | R17 | 已完成 |
 | T28 | 订单 xlsx 导出 + A26 | R19 | 已完成 |
-| T29 | 关键事件通知 + A27 | R20 | 未开始 |
+| T29 | 关键事件通知 + A27 | R20 | 已完成 |
 | T30 | 看板统计 + A28 | R21 | 未开始 |
 | T31 | 异常上报 + A29 | R22 | 未开始 |
 | T32 | 审计接入 + A30 | R23 | 未开始 |
@@ -44,6 +44,20 @@
 | T34 | 干净环境与浏览器闭环 | R26 | 未开始 |
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
+
+## T29：关键事件通知（已完成）
+
+- [x] `Notification` 模型：接收人、事件、订单、类型、标题/正文快照、已读时间；`(recipientId,eventId)` 唯一
+- [x] 迁移 `20261111130209_t29_notifications`，dev/test 均应用（dev 共 23 条）
+- [x] `recordOrderEvent` 返回事件并在同事务给所有 active ADMIN 批量建通知，`skipDuplicates` 去重
+- [x] 13 类事件中文标题/正文快照；重放不新增事件与通知
+- [x] `GET /notifications`、`/unread-count`、`POST /:id/read`；接收人只取自会话，跨接收人 404
+- [x] 列表 `meta.unreadCount` 与未读计数接口同口径；已读重复调用幂等
+- [x] 通知页：全部/仅未读、分页、未读 Badge、订单链接、标为已读
+- [x] 4 项集成测试：13 事件每人一条、重放不重复、已读幂等 3→2、跨接收人/现场 403
+- [x] A27 浏览器证据 13 项通过；`A27-notifications.json`、`T29-notifications-before.png`、`T29-notifications-after.png`
+- [x] `tests/reports/T29-notifications.md`；API 合同 v1.2、数据字典 v1.2、功能状态 v3.0
+- [x] 全量回归 27 文件 222 项通过；`verify.cmd` PASS
 
 ## T28：订单 xlsx 导出（已完成）
 
