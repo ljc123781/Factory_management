@@ -223,6 +223,7 @@ model Order {
   events             OrderEvent[]
   attachments        OrderAttachment[]
   notifications      Notification[]
+  exceptions         ExceptionReport[]
   productInventories ProductInventory[] @relation("ProductInventorySource")
 
   @@index([status, createdAt])
@@ -362,6 +363,7 @@ model ProductionOrder {
   createdBy  AdminUser            @relation(fields: [createdById], references: [id], onDelete: Restrict)
   feedbacks  ProductionFeedback[]
   inspection Inspection?
+  exceptions ExceptionReport[]
 
   @@index([status, createdAt])
   @@index([departmentId, status])
@@ -518,6 +520,7 @@ model AdminUser {
   orderEvents    OrderEvent[]
   notifications  Notification[] @relation("NotificationRecipient")
   inventoryLogs  InventoryLog[]
+  exceptionReports ExceptionReport[]
   attachmentsUploaded OrderAttachment[] @relation("AttachmentUploader")
   attachmentsDeleted  OrderAttachment[] @relation("AttachmentDeleter")
 
@@ -730,4 +733,35 @@ model OrderAttachment {
 
   @@index([orderId, deletedAt])
   @@index([createdAt])
+}
+
+/// On-site exception report (R22 M). Reporting records a concern; it never
+/// changes order quantities or production completion. Order/product/department
+/// and reporter fields are snapshots so later master-data edits do not rewrite
+/// the report. Processing status/assignee/feedback are F and intentionally absent.
+model ExceptionReport {
+  id                      String   @id @default(uuid())
+  orderId                 String
+  orderNo                 String
+  customerName            String
+  productionOrderId       String?
+  productName             String?
+  processName             String?
+  productionDepartmentName String?
+  description             String
+  reporterId              String
+  reporterName            String
+  reporterEmail           String
+  reporterRole            Role
+  reporterDepartmentName  String?
+  createdAt               DateTime @default(now())
+
+  order           Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  productionOrder ProductionOrder? @relation(fields: [productionOrderId], references: [id], onDelete: SetNull)
+  reporter        AdminUser       @relation(fields: [reporterId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@index([reporterId, createdAt])
+  @@index([productionOrderId])
+  @@index([createdAt, id])
 }

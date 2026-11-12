@@ -1,7 +1,7 @@
-# 数据字典（身份、主数据、订单、生产、质检、包装、发货、库存、通知与看板）
+# 数据字典（身份、主数据、订单、生产、质检、包装、发货、库存、通知、看板与异常）
 
-版本：v1.3（2026-11-12，T30 看板）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件、R17 订单附件、R19 订单导出、R20 通知、R21 看板。
+版本：v1.4（2026-11-12，T31 异常上报）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件、R17 订单附件、R19 订单导出、R20 通知、R21 看板、R22 异常上报。
 
 ## 约定
 
@@ -472,6 +472,24 @@ min(SUM(passedQuantity) - SUM(shipment.quantity),
 - 订单毛利：逐订单按 R15 口径（销售额−采购成本−生产成本）计算，再对全部订单的三项成本求和后重算总毛利与毛利率；`byOrder` 仅用于核对与下钻，不落库。
 - 空数据：三端点均返回 0/空数组，不生成样例业绩；看板查询不写审计、不改库存。
 
+### ExceptionReport（异常上报，R22）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | text | 主键，UUID |
+| `orderId` | text | 关联订单；订单删除 Restrict |
+| `orderNo` / `customerName` | text | 上报时的订单号/客户名快照 |
+| `productionOrderId` | text? | 可选生产任务；任务删除 SetNull |
+| `productName` / `processName` | text? | 任务产品/工序快照 |
+| `productionDepartmentName` | text? | 任务部门名称快照 |
+| `description` | text | trim 后 5–1000 字 |
+| `reporterId` | text | 上报账号；删除 Restrict |
+| `reporterName` / `reporterEmail` / `reporterRole` | text/enum | 上报人快照 |
+| `reporterDepartmentName` | text? | 上报人部门名称快照 |
+| `createdAt` | timestamp | 上报时间 |
+
+索引：`(orderId, createdAt)`、`(reporterId, createdAt)`、`(productionOrderId)`、`(createdAt, id)`。上报只写本表与 `AuditLog`（`exception.report`），不修改订单数量、订单状态、任务完成量或库存；本版本无处理状态/处理人字段。
+
 ### AuditLog（审计）
 
 | 字段 | 类型 | 说明 |
@@ -514,3 +532,5 @@ min(SUM(passedQuantity) - SUM(shipment.quantity),
 | `20261108072412_t24_inventory_checks` | 非负、变动非零、前后等式、单一 owner、原因非空的 CHECK 约束 |
 | `20261111120736_t27_order_attachments` | 订单附件表、存储键唯一、软删除字段与查询索引 |
 | `20261111130209_t29_notifications` | 通知表、接收人+事件唯一、未读/列表查询索引 |
+| `20261112121959_t31_exception_reports` | 异常上报表、订单/任务/上报人快照与查询索引 |
+| `20261112122030_t31_exception_checks` | 描述 trim 后 5–1000 字的 CHECK 约束 |

@@ -38,12 +38,27 @@
 | T28 | 订单 xlsx 导出 + A26 | R19 | 已完成 |
 | T29 | 关键事件通知 + A27 | R20 | 已完成 |
 | T30 | 看板统计 + A28 | R21 | 已完成 |
-| T31 | 异常上报 + A29 | R22 | 未开始 |
+| T31 | 异常上报 + A29 | R22 | 已完成 |
 | T32 | 审计接入 + A30 | R23 | 未开始 |
 | T33 | 迁移/seed/备份恢复 + A33/A34 | R26 | 未开始 |
 | T34 | 干净环境与浏览器闭环 | R26 | 未开始 |
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
+
+## T31：异常上报（已完成）
+
+- [x] `ExceptionReport` 模型：订单/任务/上报人快照；订单 Restrict、任务 SetNull、上报人 Restrict
+- [x] 迁移 `20261112121959_t31_exception_reports`、`20261112122030_t31_exception_checks`；dev/test 均 25 条
+- [x] `POST /api/v1/tablet/exceptions`：现场四角色，订单必填，任务须属于订单且限本部门，描述 5–1000
+- [x] `GET /exceptions/options`：生产仅本部门未完成任务，其他现场角色订单级；ADMIN 不可用
+- [x] `GET /exceptions`、`GET /exceptions/:id`：现场只看自己，ADMIN 看全部；无 PATCH
+- [x] 上报与 `AuditLog exception.report` 同事务；不修改订单/任务数量或状态
+- [x] 管理端异常列表/详情 Drawer；现场异常上报页与“我的上报记录”；平板导航新增“异常”
+- [x] 6 项集成测试：本部门上报/快照/审计/完成量不变、跨部门/错订单/非生产角色拒绝、描述校验、现场隔离、其他角色订单级、options
+- [x] A29 浏览器 10 项通过：PRO-A 本部门上报、跨部门 403、ADMIN 可见详情、完成量仍 0
+- [x] `tests/reports/T31-exceptions.md`；API 合同 v1.4、数据字典 v1.4、功能状态 v3.2
+- [x] 全量回归 29 文件 233 项通过；`verify.cmd` PASS=11 FAIL=0 SKIP=1
+- [x] 提交并推送
 
 ## T30：看板统计（已完成）
 

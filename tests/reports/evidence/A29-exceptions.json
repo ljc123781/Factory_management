@@ -1,0 +1,18 @@
+{
+  "orderNo": "ORD-20261112-0016",
+  "reportId": "d52d530f-6ffe-43d9-ad11-bc0d9f6cc591",
+  "taskId": "504df99b-b1eb-4a67-9550-7335951f8980",
+  "checks": {
+    "taskSnapshotVisible": true,
+    "reportCreated": true,
+    "reportHasTaskSnapshot": true,
+    "reporterSnapshot": true,
+    "ownListHasOne": true,
+    "crossDepartmentRejected": true,
+    "crossDepartmentDidNotCreate": true,
+    "adminSeesReport": true,
+    "completionUnchanged": true,
+    "reportTimePresent": true
+  },
+  "status": "PASS"
+}

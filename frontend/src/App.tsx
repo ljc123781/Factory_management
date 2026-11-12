@@ -18,6 +18,7 @@ import ShippingPage from './pages/tablet/ShippingPage';
 import PackingPage from './pages/tablet/PackingPage';
 import ProductionPage from './pages/tablet/ProductionPage';
 import QcPage from './pages/tablet/QcPage';
+import TabletExceptionsPage from './pages/tablet/ExceptionsPage';
 
 export default function App() {
   return (
@@ -86,6 +87,14 @@ export default function App() {
             element={
               <RequireRole roles={['PACKAGING', 'ADMIN']}>
                 <PackingPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="exceptions"
+            element={
+              <RequireRole roles={['LOGISTICS', 'PRODUCTION', 'QC', 'PACKAGING']}>
+                <TabletExceptionsPage />
               </RequireRole>
             }
           />

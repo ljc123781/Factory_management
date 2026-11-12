@@ -13,6 +13,7 @@ const allItems: Array<{ key: string; roles: Role[]; label: string }> = [
   { key: '/tablet/production', roles: ['PRODUCTION'], label: '生产' },
   { key: '/tablet/qc', roles: ['QC'], label: '品控' },
   { key: '/tablet/packing', roles: ['PACKAGING'], label: '包装' },
+  { key: '/tablet/exceptions', roles: ['LOGISTICS', 'PRODUCTION', 'QC', 'PACKAGING'], label: '异常' },
 ];
 
 export default function TabletLayout() {
@@ -23,7 +24,11 @@ export default function TabletLayout() {
 
   if (!user) return null;
 
-  const visible = allItems.filter((item) => user.role === 'ADMIN' || item.roles.includes(user.role));
+  const visible = allItems.filter(
+    (item) =>
+      item.roles.includes(user.role) ||
+      (user.role === 'ADMIN' && item.key !== '/tablet/exceptions'),
+  );
   const items = visible.map((item) => ({ key: item.key, label: <Link to={item.key}>{item.label}</Link> }));
 
   const handleLogout = async () => {

@@ -20,6 +20,7 @@ import { attachmentRoutes } from './routes/attachments.js';
 import { exportRoutes } from './routes/exports.js';
 import { notificationRoutes } from './routes/notifications.js';
 import { dashboardRoutes } from './routes/dashboard.js';
+import { exceptionRoutes } from './routes/exceptions.js';
 
 export interface BuildAppOptions {
   logger?: boolean;
@@ -65,6 +66,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.register(exportRoutes);
   app.register(notificationRoutes);
   app.register(dashboardRoutes);
+  app.register(exceptionRoutes);
 
   app.get('/api/v1/health', async () => ({
     status: 'ok',

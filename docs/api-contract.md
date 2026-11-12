@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v1.3（2026-11-12，T30 看板）
+版本：v1.4（2026-11-12，T31 异常上报）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -918,6 +918,61 @@ M 版不提供通用状态修改，也不支持撤销/删除。管理员调用�
 }
 ```
 
+## 异常上报（R22）
+
+只记录现场问题，不改变订单数量、任务完成量或订单状态；本版本没有处理状态、处理人、预计时间与处理反馈。现场四类角色可上报并只读自己的记录，管理员可读全部。
+
+### POST /api/v1/tablet/exceptions
+
+请求体：
+
+```json
+{
+  "orderId": "订单 UUID",
+  "productionOrderId": "可选，生产任务 UUID",
+  "description": "5–1000 字的问题描述"
+}
+```
+
+- `orderId` 必填且订单存在；`productionOrderId` 可选，必须属于该订单，否则 400 `EXCEPTION_TASK_ORDER_MISMATCH`。
+- 只有 `PRODUCTION` 可关联任务，且任务部门必须等于账号部门，否则 403 `EXCEPTION_TASK_FORBIDDEN`；其他现场角色只能报订单级。
+- 生产账号未分配部门时，`GET /options` 返回 403 `EXCEPTION_DEPARTMENT_REQUIRED`。
+- 成功 201：
+
+```json
+{
+  "data": {
+    "id": "…",
+    "orderId": "…",
+    "orderNo": "ORD-20261112-0016",
+    "customerName": "A15客户683605",
+    "productionOrderId": "…",
+    "productionTask": { "productName": "A15成品683605", "processName": "A29 车削", "departmentName": "生产一部" },
+    "description": "A29 现场异常：夹具磨损导致尺寸偏差，已停机并隔离本批物料。",
+    "reporter": { "id": "…", "name": "生产一部员工", "email": "pro-a@factory.local", "role": "PRODUCTION", "departmentName": "生产一部" },
+    "createdAt": "2026-11-12T12:39:00.000Z"
+  }
+}
+```
+
+- 同一事务写 `AuditLog`（`exception.report` / `ExceptionReport`）；不写订单、任务、库存或通知。
+
+### GET /api/v1/tablet/exceptions/options
+
+- 现场角色可用；返回未完成订单（最多 100 条）与订单级产品/数量。
+- `PRODUCTION` 只返回含本部门生产任务的订单，并附该部门最近一条 `productionTask`（含 `completedQuantity`）；其他角色 `productionTask: null`。
+
+### GET /api/v1/tablet/exceptions
+
+- Query：`page/pageSize/search`；`search` 匹配订单号、客户名、上报人姓名、描述。
+- ADMIN 返回全部；现场角色只返回 `reporterId` 为当前账号的记录。
+- 200：`{data:[…],meta:{page,pageSize,total}}`。
+
+### GET /api/v1/tablet/exceptions/:id
+
+- ADMIN 可读任意记录；现场角色仅可读自己的记录，其余 404。
+- 无 PATCH/DELETE 接口，上报后不可修改。
+
 ## 错误码索引（当前）
 
 | code | 含义 |
@@ -957,4 +1012,6 @@ M 版不提供通用状态修改，也不支持撤销/删除。管理员调用�
 | `FILE_TOO_LARGE` | 附件超过配置上限（默认 5 MiB） |
 | `UNSUPPORTED_FILE_TYPE` / `MIME_MISMATCH` / `FILE_CONTENT_MISMATCH` | 扩展名、MIME 或 Magic bytes 不合法 |
 | `ATTACHMENT_WRITE_FAILED` | 附件写盘失败，可重试 |
+| `EXCEPTION_TASK_FORBIDDEN` / `EXCEPTION_TASK_ORDER_MISMATCH` | 异常上报跨部门/非生产角色关联任务、任务不属于订单 |
+| `EXCEPTION_DEPARTMENT_REQUIRED` | 生产账号未分配部门，无法加载本部门任务 |
 | `INTERNAL_ERROR` | 未预期服务端错误 |
