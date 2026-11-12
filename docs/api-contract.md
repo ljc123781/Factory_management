@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v1.2（2026-11-11，T29 通知）
+版本：v1.3（2026-11-12，T30 看板）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -833,6 +833,90 @@ M 版不提供通用状态修改，也不支持撤销/删除。管理员调用�
 ### 通知字段
 
 `id`、`recipientId`、`eventId`、`orderId`、`type`（OrderEvent 类型）、`title`、`body`、`readAt`（未读为 null）、`createdAt`。
+
+## 看板（R21，M 版只读统计）
+
+三个端点均为只读、仅管理员（未登录 401，现场角色 403），并从当前持久化业务数据实时聚合；不新增统计表。M 版不提供负责人、日期筛选，固定覆盖全部订单；响应中的 `scope: "ALL_ORDERS"` 明确这一口径。
+
+### GET /api/v1/dashboard/order-stats
+
+- 返回八种订单状态，含数量为 0 的状态；`totalOrders` 恒等于 `byStatus` 各项 `count` 之和。
+- 成功 200：
+
+```json
+{
+  "data": {
+    "scope": "ALL_ORDERS",
+    "totalOrders": 34,
+    "byStatus": [
+      { "status": "PENDING_PURCHASE", "label": "待采购", "count": 3 },
+      { "status": "PURCHASING", "label": "采购中", "count": 10 }
+    ],
+    "calculatedAt": "2026-11-12T11:45:12.832Z"
+  },
+  "requestId": "…"
+}
+```
+
+### GET /api/v1/dashboard/production-progress
+
+- 任务总数与 PENDING/IN_PROGRESS/COMPLETED 状态计数来自 `ProductionOrder`；下发数量为任务数量之和，已报工数量为 `ProductionFeedback.quantity` 之和。
+- `progressBasisPoints = round(reportedQuantity * 10000 / dispatchedQuantity)`，下发数量为 0 时为 0；`progressPercent = basisPoints / 100`，上限 100。
+- 不计算每小时产能，不返回工时/效率字段；`note` 明确说明“无工时数据，不计算每小时产能”。
+- 成功 200：
+
+```json
+{
+  "data": {
+    "totalTasks": 21,
+    "statusCounts": { "PENDING": 3, "IN_PROGRESS": 0, "COMPLETED": 18 },
+    "dispatchedQuantity": 2100,
+    "reportedQuantity": 1900,
+    "progressBasisPoints": 9048,
+    "progressPercent": 90.48,
+    "calculatedAt": "2026-11-12T11:45:12.832Z",
+    "note": "按生产任务下发数量与实际报工数量汇总；无工时数据，不计算每小时产能。"
+  },
+  "requestId": "…"
+}
+```
+
+### GET /api/v1/dashboard/profit-stats
+
+- 逐订单复用订单利润口径：销售额为订单行 `quantity × unitPriceCents`，采购成本为采购行 `quantity × unitPriceCents`，生产成本为有效报工 `quantity × processUnitPriceCents`；再对全部订单求和重算毛利与毛利率。
+- `byOrder` 返回每张订单的 `orderId/orderNo/status/createdAt` 与三项成本、毛利、毛利率，供页面下钻核对；订单为空时返回 0 与 `byOrder: []`，不写入样例数据。
+- 成功 200：
+
+```json
+{
+  "data": {
+    "orderCount": 34,
+    "salesCents": 4137500,
+    "purchaseCents": 781200,
+    "productionCents": 228000,
+    "grossProfitCents": 3128300,
+    "grossMarginBasisPoints": 7561,
+    "grossMarginPercent": 75.61,
+    "byOrder": [
+      {
+        "orderId": "…",
+        "orderNo": "ORD-20261111-0002",
+        "status": "COMPLETED",
+        "createdAt": "2026-11-11T13:05:00.000Z",
+        "salesCents": 125000,
+        "purchaseCents": 25200,
+        "productionCents": 12000,
+        "grossProfitCents": 87800,
+        "grossMarginBasisPoints": 7024,
+        "grossMarginPercent": 70.24
+      }
+    ],
+    "calculatedAt": "2026-11-12T11:45:12.832Z",
+    "disclaimer": "按订单、采购与生产反馈快照计算的订单毛利，不等同于最终财务利润。"
+  },
+  "requestId": "…"
+}
+```
 
 ## 错误码索引（当前）
 

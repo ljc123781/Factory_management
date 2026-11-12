@@ -1,6 +1,6 @@
 # 功能状态表（R01–R27）
 
-版本：v3.0 ｜ 更新：2026-11-11 ｜ 阶段：T01–T29（订单时间线、库存、利润、附件、导出、通知）
+版本：v3.1 ｜ 更新：2026-11-12 ｜ 阶段：T01–T30（订单时间线、库存、利润、附件、导出、通知、看板）
 说明：`未实现` 表示无可运行行为；`部分实现` 表示只有基础设施、尚不满足该条 M 的可观察验收；**不预填“已验收”**。F 全部未选做。
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
@@ -25,7 +25,7 @@
 | R18 导入 | M | 不提供（M 允许） | — | 用受控页面维护基础数据；A25 不执行 |
 | R19 导出 | M | 已实现（管理员订单列表 xlsx 导出；复用 search/status 快照；金额/行数与列表一致；空结果仅表头；A26 证据） | `backend/src/routes/exports.ts`、`frontend/src/pages/admin/OrdersPage.tsx`、`backend/tests/integration/export.test.ts`、`tests/reports/evidence/A26-export.json` | 33 张订单/¥40,125.00 与列表一致；已完成筛选 6 行；空搜索仅表头；现场角色 403、匿名 401；6 项集成测试通过 |
 | R20 通知 | M | 已实现（13 类订单事件同事务生成管理员通知；按接收人隔离、未读计数、幂等标记已读；A27 证据） | `backend/src/notifications/`、`backend/src/routes/notifications.ts`、`backend/prisma/schema.prisma`、`frontend/src/pages/admin/NotificationsPage.tsx`、`tests/reports/evidence/A27-notifications.json` | A27 13 项通过：新订单全流程 13 条、到货重放不新增、UI 未读 13→12、API 列表/未读一致、现场 403；集成测试 4 项覆盖唯一性/幂等/跨接收人 |
-| R21 看板 | M | 部分实现（仅健康状态页） | `frontend/src/pages/admin/DashboardPage.tsx` | 业务统计未做（T30） |
+| R21 看板 | M | 已实现（订单状态八态计数、生产任务/报工进度、订单毛利汇总与逐单明细；全部由真实业务表实时聚合；无工时产能） | `backend/src/routes/dashboard.ts`、`frontend/src/pages/admin/DashboardPage.tsx`、`backend/tests/integration/dashboard.test.ts`、`tests/reports/evidence/A28-dashboard.json` | A28 12 项通过：34 张订单八态计数之和/分状态均与列表一致；毛利 ¥31,283.00 与逐单利润核对；生产 2100 下发/1900 报工=90.48%，明确不计算每小时产能；状态卡下钻得到 7 张已完成；现场 403/匿名 401；空数据 0/空数组由集成测试覆盖 |
 | R22 异常 | M | 未实现 | — | T31 |
 | R23 审计 | M | 未实现 | — | T32 |
 | R24 重试与弱网 | M | 部分实现（到货登记超时/中断后显示结果未知，保留幂等键并支持查询/同键重试；其他写接口尚未统一接入） | `frontend/src/lib/api.ts`、`frontend/src/pages/tablet/LogisticsPage.tsx`、`backend/src/routes/arrivals.ts` | A07 已覆盖到货场景；全站级弱网重试与提示待 T22/T25 |

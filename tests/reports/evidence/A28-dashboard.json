@@ -1,0 +1,174 @@
+{
+  "startedAt": "2026-11-12T11:45:42.246Z",
+  "orderCount": 34,
+  "statusCounts": [
+    {
+      "status": "PENDING_PURCHASE",
+      "label": "待采购",
+      "count": 3
+    },
+    {
+      "status": "PURCHASING",
+      "label": "采购中",
+      "count": 10
+    },
+    {
+      "status": "IN_PRODUCTION",
+      "label": "生产中",
+      "count": 4
+    },
+    {
+      "status": "PENDING_QC",
+      "label": "待质检",
+      "count": 2
+    },
+    {
+      "status": "QC_DONE",
+      "label": "质检完成",
+      "count": 3
+    },
+    {
+      "status": "PACKING",
+      "label": "包装中",
+      "count": 4
+    },
+    {
+      "status": "SHIPPING",
+      "label": "发货中",
+      "count": 1
+    },
+    {
+      "status": "COMPLETED",
+      "label": "已完成",
+      "count": 7
+    }
+  ],
+  "perStatus": [
+    {
+      "status": "PENDING_PURCHASE",
+      "dashboard": 3,
+      "list": 3
+    },
+    {
+      "status": "PURCHASING",
+      "dashboard": 10,
+      "list": 10
+    },
+    {
+      "status": "IN_PRODUCTION",
+      "dashboard": 4,
+      "list": 4
+    },
+    {
+      "status": "PENDING_QC",
+      "dashboard": 2,
+      "list": 2
+    },
+    {
+      "status": "QC_DONE",
+      "dashboard": 3,
+      "list": 3
+    },
+    {
+      "status": "PACKING",
+      "dashboard": 4,
+      "list": 4
+    },
+    {
+      "status": "SHIPPING",
+      "dashboard": 1,
+      "list": 1
+    },
+    {
+      "status": "COMPLETED",
+      "dashboard": 7,
+      "list": 7
+    }
+  ],
+  "profit": {
+    "salesCents": 4137500,
+    "purchaseCents": 781200,
+    "productionCents": 228000,
+    "grossProfitCents": 3128300,
+    "grossMarginBasisPoints": 7561,
+    "grossMarginPercent": 75.61,
+    "rows": 34
+  },
+  "production": {
+    "totalTasks": 21,
+    "dispatchedQuantity": 2100,
+    "reportedQuantity": 1900,
+    "progressBasisPoints": 9048
+  },
+  "ui": {
+    "totalText": "订单总数\n34",
+    "uiTotal": 34,
+    "uiStatuses": [
+      {
+        "status": "PENDING_PURCHASE",
+        "text": "待采购\n3\n占全部 8.8%",
+        "value": 3
+      },
+      {
+        "status": "PURCHASING",
+        "text": "采购中\n10\n占全部 29.4%",
+        "value": 10
+      },
+      {
+        "status": "IN_PRODUCTION",
+        "text": "生产中\n4\n占全部 11.8%",
+        "value": 4
+      },
+      {
+        "status": "PENDING_QC",
+        "text": "待质检\n2\n占全部 5.9%",
+        "value": 2
+      },
+      {
+        "status": "QC_DONE",
+        "text": "质检完成\n3\n占全部 8.8%",
+        "value": 3
+      },
+      {
+        "status": "PACKING",
+        "text": "包装中\n4\n占全部 11.8%",
+        "value": 4
+      },
+      {
+        "status": "SHIPPING",
+        "text": "发货中\n1\n占全部 2.9%",
+        "value": 1
+      },
+      {
+        "status": "COMPLETED",
+        "text": "已完成\n7\n占全部 20.6%",
+        "value": 7
+      }
+    ],
+    "drilldownTags": [
+      "已完成",
+      "已完成",
+      "已完成",
+      "已完成",
+      "已完成",
+      "已完成",
+      "已完成"
+    ]
+  },
+  "emptyStateCoveredBy": "backend/tests/integration/dashboard.test.ts",
+  "checks": {
+    "eightStatusCards": true,
+    "countsMatchList": true,
+    "perStatusMatchesList": true,
+    "uiCountsMatch": true,
+    "profitRowsMatch": true,
+    "profitDetailSampleMatches": true,
+    "uiProfitMatches": true,
+    "profitTableVisible": true,
+    "productionProgressConsistent": true,
+    "noFakeEfficiency": true,
+    "securityOk": true,
+    "drilldownMatches": true
+  },
+  "status": "PASS"
+}

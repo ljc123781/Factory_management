@@ -1,7 +1,7 @@
-# 数据字典（身份、主数据、订单、生产、质检、包装、发货、库存与通知）
+# 数据字典（身份、主数据、订单、生产、质检、包装、发货、库存、通知与看板）
 
-版本：v1.2（2026-11-11，T29 通知）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件、R17 订单附件、R19 订单导出、R20 通知。
+版本：v1.3（2026-11-12，T30 看板）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件、R17 订单附件、R19 订单导出、R20 通知、R21 看板。
 
 ## 约定
 
@@ -463,6 +463,14 @@ min(SUM(passedQuantity) - SUM(shipment.quantity),
 唯一约束：`(recipientId, eventId)`，同一接收人对同一事件最多一条。索引：`(recipientId, readAt, createdAt)`、`(recipientId, createdAt)`、`(orderId)`、`(eventId)`。
 
 生成规则：`recordOrderEvent` 与 OrderEvent 同事务，为所有 `active` 管理员批量 `createMany({ skipDuplicates: true })`；事件重放不新增事件，因此不新增通知。标记已读只写当前接收人的 `readAt`，重复调用幂等；通知不是审计日志，不替代 AuditLog。
+
+### 看板（R21，派生只读）
+
+- 不新增表：看板统计由 `Order`、`OrderItem`、`PurchaseOrder`、`PurchaseItem`、`ProductionOrder`、`ProductionFeedback` 实时聚合，不保存统计快照。
+- 订单状态统计：按 `Order.status` 分组计数，固定返回八态（含 0）；`totalOrders` 为八项之和，M 版无负责人/日期筛选。
+- 生产进度：任务数为 `ProductionOrder` 行数；下发数量为任务 `quantity` 之和；已报工数量为有效 `ProductionFeedback.quantity` 之和；进度按 `round(已报工 / 下发 × 10000)` 基点计算。无工时字段，不计算每小时产能。
+- 订单毛利：逐订单按 R15 口径（销售额−采购成本−生产成本）计算，再对全部订单的三项成本求和后重算总毛利与毛利率；`byOrder` 仅用于核对与下钻，不落库。
+- 空数据：三端点均返回 0/空数组，不生成样例业绩；看板查询不写审计、不改库存。
 
 ### AuditLog（审计）
 

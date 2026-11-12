@@ -2,20 +2,29 @@ import { DownloadOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Input, Select, Space, Table, Typography, type TableColumnsType } from 'antd';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ErrorState } from '../../components/AsyncState';
 import { api } from '../../lib/api';
 import { formatYuan } from '../../lib/money';
 import { ORDER_STATUS_OPTIONS, OrderStatusTag, formatBusinessDate } from './orders/shared';
 import type { OrderListResponse, OrderStatus, OrderSummary } from './orders/types';
 
+function readStatus(value: string | null): OrderStatus | undefined {
+  return ORDER_STATUS_OPTIONS.some((option) => option.value === value)
+    ? (value as OrderStatus)
+    : undefined;
+}
+
 export default function OrdersPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
-  const [term, setTerm] = useState('');
+  const [term, setTerm] = useState(searchParams.get('search') ?? '');
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<OrderStatus | undefined>();
+  const [status, setStatus] = useState<OrderStatus | undefined>(() =>
+    readStatus(searchParams.get('status')),
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(term.trim()), 300);
