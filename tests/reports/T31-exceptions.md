@@ -37,7 +37,7 @@ dev/test 均 25 条迁移。
 
 - 管理端 `/admin/exceptions`：搜索、分页、上报人/任务/时间列、详情 Drawer；提示“只记录问题，不改变订单数量、状态或生产完成量”。
 - 现场 `/tablet/exceptions`：订单下拉（生产自动带出本部门任务）、描述、提交、我的上报记录；平板导航新增“异常”，ADMIN 不显示该入口。
-- 证据截图：`tests/reports/evidence/T29-exception-report.png`、`T29-exception-admin.png`、`T29-exception-admin-detail.png`。
+- 证据截图：`tests/reports/evidence/T31-exception-report.png`、`T31-exception-admin.png`、`T31-exception-admin-detail.png`。
 
 ## 自动化验证
 

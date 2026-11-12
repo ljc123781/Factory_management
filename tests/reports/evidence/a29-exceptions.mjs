@@ -286,7 +286,7 @@ try {
     'submitted report',
     30000,
   );
-  await screenshot(cdp, 'T29-exception-report.png');
+  await screenshot(cdp, 'T31-exception-report.png');
 
   const recordsAfter = await api('/tablet/exceptions', { cookie: admin });
   const mine = await api('/tablet/exceptions', { cookie: proA });
@@ -313,7 +313,7 @@ try {
     `document.body.innerText.includes(${JSON.stringify(taskA.order.orderNo)}) && document.body.innerText.includes('生产一部员工')`,
     'admin list row',
   );
-  await screenshot(cdp, 'T29-exception-admin.png');
+  await screenshot(cdp, 'T31-exception-admin.png');
 
   await cdp.evaluate(`(() => {
     const rows = [...document.querySelectorAll('tbody tr')];
@@ -323,7 +323,7 @@ try {
   })()`);
   await waitFor(cdp, "document.body.innerText.includes('问题描述')", 'admin detail drawer');
   await sleep(500);
-  await screenshot(cdp, 'T29-exception-admin-detail.png');
+  await screenshot(cdp, 'T31-exception-admin-detail.png');
 
   const beforeTotal = recordsBefore.body.meta.total;
   const afterCrossTotal = recordsAfterCross.body.meta.total;
