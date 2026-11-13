@@ -40,10 +40,21 @@
 | T30 | 看板统计 + A28 | R21 | 已完成 |
 | T31 | 异常上报 + A29 | R22 | 已完成 |
 | T32 | 审计接入 + A30 | R23 | 已完成 |
-| T33 | 迁移/seed/备份恢复 + A33/A34 | R26 | 未开始 |
+| T33 | 迁移/seed/备份恢复 + A33/A34 | R26 | 已完成 |
 | T34 | 干净环境与浏览器闭环 | R26 | 未开始 |
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
+
+## T33：迁移/seed/备份恢复（已完成）
+
+- [x] `scripts/backup.cmd` / `backup.ps1`：校验库名，`pg_dump -Fc`，复制 `backend/uploads`，生成 `manifest.json`（SHA-256、字节、git commit、pg_dump 版本）
+- [x] `scripts/restore.cmd` / `restore.ps1`：拒绝覆盖源库/`factory_dev`/`factory_test`/系统库；目标库或上传目录存在需 `-Force`；恢复附件到隔离目录
+- [x] `backend/prisma/seed.ts`：生产需 `SEED_ALLOW_PRODUCTION=1`，非 `_dev` 库需 `SEED_CONFIRM_DATABASE=<库名>`，测试库仍受 `SEED_ALLOW_TEST=1` 保护
+- [x] `frontend/vite.config.ts` 支持 `VITE_API_PROXY`，便于隔离 API 端口做干净环境验收
+- [x] `tests/reports/evidence/a33-a34-drill.mjs`：`factory_clean_t33` 25 条迁移 + seed；API 建 100 件订单并上传 PDF；停止/重启后读回；备份后恢复到 `factory_restore_t33` 并逐字节下载
+- [x] `A33-A34-drill.json` 15/15 PASS；`T33-restore-result.json` 记录 orders=1、attachments=1、audit=7、金额 125000，源库未变
+- [x] `docs/operations.md` 增干净库/受控 seed/备份恢复操作；README、feature-status R26 更新
+- [x] `tests/reports/T33-clean-backup-restore.md`、全量回归（30 文件 237 项）、`verify.cmd` PASS=11 FAIL=0 SKIP=1、提交推送
 
 ## T32：审计接入（已完成）
 

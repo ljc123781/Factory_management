@@ -1,0 +1,105 @@
+{
+  "startedAt": "2026-11-13T16:12:13.653Z",
+  "versions": {
+    "node": "v24.21.0",
+    "pgDump": "pg_dump (PostgreSQL) 17.6"
+  },
+  "cleanDatabase": "factory_clean_t33",
+  "restoreDatabase": "factory_restore_t33",
+  "checks": {
+    "cleanMigrationsApplied": true,
+    "cleanOrderCreated": true,
+    "cleanAttachmentUploaded": true,
+    "cleanCounts": true,
+    "orderVisibleAfterRestart": true,
+    "attachmentVisibleAfterRestart": true,
+    "backupManifest": true,
+    "backupIncludesAttachment": true,
+    "restoreOrders": true,
+    "restoreAttachments": true,
+    "restoreRevenue": true,
+    "restoreUploadFiles": true,
+    "restoredOrderReadable": true,
+    "restoredAttachmentDownloadable": true,
+    "sourceDatabaseUnchanged": true
+  },
+  "notes": [
+    "creating an isolated clean database",
+    "applying migrations to the clean database",
+    "seeding identity data into the clean database",
+    "started clean API on 3101 (pid 40800)",
+    "stopping and restarting the clean API to test persistence",
+    "stopped clean API",
+    "started clean restart API on 3101 (pid 19448)",
+    "stopping the API before the consistent backup",
+    "stopped clean API before backup",
+    "restoring the backup into a different isolated database",
+    "starting an API against the restored database and upload tree",
+    "started restored API on 3102 (pid 42532)",
+    "stopped final API"
+  ],
+  "migrationCount": 25,
+  "seedOutput": [
+    "[seed] postgresql://***@127.0.0.1:55432/factory_clean_t33?schema=public -> 5 departments, 6 employees, 6 users",
+    "[seed] existing passwords were preserved; use --reset-passwords to reset them."
+  ],
+  "order": {
+    "id": "bd6504df-ed22-4564-a3b1-732bd95482c1",
+    "orderNo": "ORD-20261114-0001",
+    "totalAmountCents": 125000
+  },
+  "attachment": {
+    "id": "05b98737-d078-4d9a-9d65-a35612dbd461",
+    "originalName": "T33-备份附件.pdf",
+    "sizeBytes": 142,
+    "sha256": "554f5147984d75fe7e43c6f15d08e3d52097907a122299c06613e84b3b4c8749"
+  },
+  "cleanCounts": {
+    "orders": 1,
+    "attachments": 1,
+    "revenue": 125000
+  },
+  "restart": {
+    "orderNo": "ORD-20261114-0001",
+    "totalAmountCents": 125000,
+    "attachmentCount": 1
+  },
+  "backupDir": "D:\\data\\factory-backups\\factory_clean_t33-20261114-001226",
+  "backup": {
+    "createdAt": "2026-11-14T00:12:27.5536952+08:00",
+    "databaseBytes": 102924,
+    "uploadFiles": 1,
+    "uploadBytes": 142
+  },
+  "restore": {
+    "restoredAt": "2026-11-14T00:12:31.4142100+08:00",
+    "sourceBackup": "D:\\data\\factory-backups\\factory_clean_t33-20261114-001226",
+    "sourceDatabase": "factory_clean_t33",
+    "targetDatabase": "factory_restore_t33",
+    "targetUploadDir": "D:\\dsh-workspace\\ds_project\\Factory_management\\factory-system\\backend\\.tmp\\t33-restore-uploads",
+    "backupCreatedAt": "2026-11-14T00:12:27.5536952+08:00",
+    "appGitCommit": "cc0eabf27b34dec15c4b1cfbbf8d536f96137eb8",
+    "counts": {
+      "orders": 1,
+      "activeAttachments": 1,
+      "auditLogs": 7,
+      "lineAmountCents": 125000
+    },
+    "uploads": {
+      "fileCount": 1,
+      "totalBytes": 142
+    },
+    "note": "Restored to an isolated database and upload directory; the source database was not modified."
+  },
+  "restoredRead": {
+    "orderNo": "ORD-20261114-0001",
+    "totalAmountCents": 125000,
+    "attachmentCount": 1
+  },
+  "sourceAfterRestore": {
+    "orders": 1,
+    "attachments": 1
+  },
+  "status": "PASS",
+  "finishedAt": "2026-11-13T16:12:34.736Z"
+}

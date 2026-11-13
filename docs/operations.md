@@ -58,14 +58,42 @@ Error: 无法连接测试数据库（127.0.0.1:55432）：connect ECONNREFUSED �
 | 页面显示“无法连接服务器” | 后端未启动 | `pnpm dev:api`；这是预期错误状态，不是假数据 |
 | 启动时报 `postmaster.pid` / “another server might be running” | 上次异常终止留下过期 pid | 先确认 `Get-Process postgres` 为空，再删除 `D:\data\factory-pg\postmaster.pid`，然后 `start-db.cmd` |
 
-## 5. 恢复与重置（仅限本地合成数据）
+## 5. 干净环境与受控初始数据
 
-- 重启数据库：`stop-db.cmd` → `start-db.cmd`。
-- 重新应用迁移：`pnpm --filter @factory/backend db:deploy`（测试库需把 `DATABASE_URL` 指向 `factory_test`）。
-- **不要**在开发库上执行 `prisma migrate reset`；演示数据只通过受控 seed 建立（T33 实现，带库名保护）。
-- 备份与恢复流程在 T33 补充；备份前先停止写入。
+干净环境使用独立数据库，不覆盖 `factory_dev` / `factory_test`：
 
-## 6. 日志与排查
+```powershell
+& 'D:\tools\pgsql\bin\createdb.exe' -h 127.0.0.1 -p 55432 -U postgres factory_clean_demo
+$env:DATABASE_URL='postgresql://postgres@127.0.0.1:55432/factory_clean_demo?schema=public'
+pnpm --filter @factory/backend db:deploy
+$env:SEED_CONFIRM_DATABASE='factory_clean_demo'
+pnpm --filter @factory/backend db:seed
+```
+
+seed 的库名保护：`NODE_ENV=production` 需 `SEED_ALLOW_PRODUCTION=1`；非 `_dev` 库需 `SEED_CONFIRM_DATABASE=<库名>`；测试库仍需 `SEED_ALLOW_TEST=1`。**不要**在开发库执行 `prisma migrate reset`；演示数据只通过受控 seed 建立。
+
+## 6. 备份与恢复（仅限本地合成数据）
+
+备份前先停止后端写入，保证数据库行与附件文件对应同一时点。
+
+```powershell
+# 备份数据库 + backend/uploads，生成 manifest.json（SHA-256、版本、git commit）
+.\scripts\backup.cmd -Database factory_clean_demo
+# 输出目录形如 D:\data\factory-backups\factory_clean_demo-20261114-001226
+```
+
+恢复必须换一个隔离库名，不能覆盖源库或 `factory_dev` / `factory_test` / 系统库：
+
+```powershell
+.\scripts\restore.cmd `
+  -BackupDir 'D:\data\factory-backups\factory_clean_demo-20261114-001226' `
+  -TargetDatabase factory_restore_demo
+# 目标库或上传目录已存在时，追加 -Force 才会替换
+```
+
+恢复会创建新库、`pg_restore`、复制附件到隔离上传目录，并写 `tests/reports/evidence/T33-restore-result.json`。启动指向恢复库的 API 后，才能读取订单/附件并核对下载字节；备份源库保持不变。
+
+## 7. 日志与排查
 
 - 数据库日志：`D:\data\factory-pg\server.log`（包含连接失败、认证失败、checkpoint）。
 - 后端日志：终端输出，含 `requestId`；接口错误响应也带 `requestId`。

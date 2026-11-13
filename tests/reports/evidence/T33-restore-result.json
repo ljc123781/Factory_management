@@ -1,0 +1,20 @@
+{
+    "restoredAt":  "2026-11-14T00:12:31.4142100+08:00",
+    "sourceBackup":  "D:\\data\\factory-backups\\factory_clean_t33-20261114-001226",
+    "sourceDatabase":  "factory_clean_t33",
+    "targetDatabase":  "factory_restore_t33",
+    "targetUploadDir":  "D:\\dsh-workspace\\ds_project\\Factory_management\\factory-system\\backend\\.tmp\\t33-restore-uploads",
+    "backupCreatedAt":  "2026-11-14T00:12:27.5536952+08:00",
+    "appGitCommit":  "cc0eabf27b34dec15c4b1cfbbf8d536f96137eb8",
+    "counts":  {
+                   "orders":  1,
+                   "activeAttachments":  1,
+                   "auditLogs":  7,
+                   "lineAmountCents":  125000
+               },
+    "uploads":  {
+                    "fileCount":  1,
+                    "totalBytes":  142
+                },
+    "note":  "Restored to an isolated database and upload directory; the source database was not modified."
+}
