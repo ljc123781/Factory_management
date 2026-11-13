@@ -39,11 +39,24 @@
 | T29 | 关键事件通知 + A27 | R20 | 已完成 |
 | T30 | 看板统计 + A28 | R21 | 已完成 |
 | T31 | 异常上报 + A29 | R22 | 已完成 |
-| T32 | 审计接入 + A30 | R23 | 未开始 |
+| T32 | 审计接入 + A30 | R23 | 已完成 |
 | T33 | 迁移/seed/备份恢复 + A33/A34 | R26 | 未开始 |
 | T34 | 干净环境与浏览器闭环 | R26 | 未开始 |
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
+
+## T32：审计接入（已完成）
+
+- [x] 成功写操作与业务同事务写 `AuditLog`；已有 13 个写入口全部带 `requestId/actorId/resource/result`
+- [x] 全局 `onError` 仅为 POST/PUT/PATCH/DELETE 追加 `FAILURE` 审计，`resourceType=HttpRequest`，metadata 仅 method/path/statusCode/errorCode
+- [x] 失败审计在业务事务外落库，事务回滚不会吞掉失败记录；不保存请求体、密码、令牌
+- [x] 通知标记已读补 `notification.read` 审计；重复标记幂等不重复写
+- [x] `redact()` 递归遮蔽密码/secret/token/cookie/session 等；响应 `x-request-id` 与审计 `requestId` 一致
+- [x] 无审计查询/修改/删除接口；PATCH/PUT/DELETE `/api/v1/audit-logs/:id` 均 404
+- [x] 4 项审计集成测试：成功关联、失败持久化且无 body、登录成功/失败无秘密、改删接口 404 且总数不变
+- [x] A30 API+DB 26 项全部通过：`A30-audit.json`
+- [x] `tests/reports/T32-audit.md`；API 合同 v1.5、数据字典 v1.5、功能状态 v3.3
+- [x] 全量回归 30 文件 237 项通过；`verify.cmd` PASS=11 FAIL=0 SKIP=1；提交推送
 
 ## T31：异常上报（已完成）
 

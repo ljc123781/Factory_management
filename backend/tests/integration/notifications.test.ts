@@ -167,16 +167,29 @@ describe('T29 administrator notifications', () => {
     const countBefore = await api('/notifications/unread-count');
     expect((await countBefore.json() as any).data.unreadCount).toBe(3);
 
-    const read = await api(`/notifications/${arrivalNotificationId}/read`, { method: 'POST' });
+    const read = await api(`/notifications/${arrivalNotificationId}/read`, {
+      method: 'POST',
+      headers: { 'x-request-id': 't29-notification-read' },
+    });
     expect(read.status).toBe(200);
     const readBody = await read.json() as any;
     expect(readBody.data.id).toBe(arrivalNotificationId);
     expect(readBody.data.readAt).not.toBeNull();
     expect(readBody.meta.unreadCount).toBe(2);
 
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { action: 'notification.read', resourceId: arrivalNotificationId },
+    });
+    expect(audit).toMatchObject({
+      actorId: adminId,
+      requestId: 't29-notification-read',
+      result: 'SUCCESS',
+    });
+
     const secondRead = await api(`/notifications/${arrivalNotificationId}/read`, { method: 'POST' });
     expect(secondRead.status).toBe(200);
     expect((await secondRead.json() as any).meta.unreadCount).toBe(2);
+    expect(await prisma.auditLog.count({ where: { action: 'notification.read' } })).toBe(1);
 
     const unread = await api('/notifications?unreadOnly=true&pageSize=50');
     const unreadBody = await unread.json() as any;

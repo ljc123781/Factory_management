@@ -1,6 +1,6 @@
 # 功能状态表（R01–R27）
 
-版本：v3.2 ｜ 更新：2026-11-12 ｜ 阶段：T01–T31（订单时间线、库存、利润、附件、导出、通知、看板、异常上报）
+版本：v3.3 ｜ 更新：2026-11-13 ｜ 阶段：T01–T32（订单时间线、库存、利润、附件、导出、通知、看板、异常上报、审计）
 说明：`未实现` 表示无可运行行为；`部分实现` 表示只有基础设施、尚不满足该条 M 的可观察验收；**不预填“已验收”**。F 全部未选做。
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
@@ -27,7 +27,7 @@
 | R20 通知 | M | 已实现（13 类订单事件同事务生成管理员通知；按接收人隔离、未读计数、幂等标记已读；A27 证据） | `backend/src/notifications/`、`backend/src/routes/notifications.ts`、`backend/prisma/schema.prisma`、`frontend/src/pages/admin/NotificationsPage.tsx`、`tests/reports/evidence/A27-notifications.json` | A27 13 项通过：新订单全流程 13 条、到货重放不新增、UI 未读 13→12、API 列表/未读一致、现场 403；集成测试 4 项覆盖唯一性/幂等/跨接收人 |
 | R21 看板 | M | 已实现（订单状态八态计数、生产任务/报工进度、订单毛利汇总与逐单明细；全部由真实业务表实时聚合；无工时产能） | `backend/src/routes/dashboard.ts`、`frontend/src/pages/admin/DashboardPage.tsx`、`backend/tests/integration/dashboard.test.ts`、`tests/reports/evidence/A28-dashboard.json` | A28 12 项通过：34 张订单八态计数之和/分状态均与列表一致；毛利 ¥31,283.00 与逐单利润核对；生产 2100 下发/1900 报工=90.48%，明确不计算每小时产能；状态卡下钻得到 7 张已完成；现场 403/匿名 401；空数据 0/空数组由集成测试覆盖 |
 | R22 异常 | M | 已实现（现场四角色上报订单级/本部门任务异常；管理员全量查看；上报不改数量、完成量或状态；无处理状态） | `backend/src/routes/exceptions.ts`、`backend/prisma/schema.prisma`、`frontend/src/pages/admin/ExceptionsPage.tsx`、`frontend/src/pages/tablet/ExceptionsPage.tsx`、`backend/tests/integration/exceptions.test.ts`、`tests/reports/evidence/A29-exceptions.json` | A29 10 项通过：PRO-A 选择本部门任务上报、操作者/时间快照、跨部门 403 且零写入、ADMIN 可见详情、上报后完成量仍 0；集成测试 6 项覆盖隔离/校验/options；无 PATCH/处理状态（F） |
-| R23 审计 | M | 未实现 | — | T32 |
+| R23 审计 | M | 已实现（成功审计与业务同事务；失败写操作由全局钩子追加 FAILURE；requestId/actor/resource/result/脱敏；无审计改删接口） | `backend/src/common/audit.ts`、`backend/src/app.ts`、`backend/src/routes/notifications.ts`、`backend/tests/integration/audit.test.ts` | A30 26 项通过：成功/失败 requestId 关联、登录秘密不入库、普通角色 PATCH/PUT/DELETE 404 且总数不变；F 审计检索未做 |
 | R24 重试与弱网 | M | 部分实现（到货登记超时/中断后显示结果未知，保留幂等键并支持查询/同键重试；其他写接口尚未统一接入） | `frontend/src/lib/api.ts`、`frontend/src/pages/tablet/LogisticsPage.tsx`、`backend/src/routes/arrivals.ts` | A07 已覆盖到货场景；全站级弱网重试与提示待 T22/T25 |
 | R25 可靠性 | M | 已实现（配置校验、统一错误、幂等执行器、审计、金额工具、真实 DB 事务；T25 增加 20 轮并发扣减/首建、同键并发、A32 故障注入套件） | `backend/src/common/idempotency.ts`、`audit.ts`、`backend/tests/integration/reliability.test.ts`、`inventory.test.ts` | T25 22 文件 198 项通过；A19/A20/A32 已覆盖 |
 | R26 环境交付 | M | 部分实现（干净安装、真实 DB、迁移已通） | `scripts/install-db.ps1`、`scripts/verify.ps1` | 备份恢复未做（T33）；A33/A34 未执行 |

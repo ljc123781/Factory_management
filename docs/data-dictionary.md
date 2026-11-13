@@ -1,7 +1,7 @@
 # 数据字典（身份、主数据、订单、生产、质检、包装、发货、库存、通知、看板与异常）
 
-版本：v1.4（2026-11-12，T31 异常上报）｜ 对应实现：`backend/prisma/schema.prisma`
-范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件、R17 订单附件、R19 订单导出、R20 通知、R21 看板、R22 异常上报。
+版本：v1.5（2026-11-13，T32 审计）｜ 对应实现：`backend/prisma/schema.prisma`
+范围：R01 身份、R02 主数据、R03 订单模型、R04 采购、R05 到货、R07 生产、R09 质检、R10 包装、R11 发货、R13/R14 库存、R16 订单事件、R17 订单附件、R19 订单导出、R20 通知、R21 看板、R22 异常上报、R23 审计。
 
 ## 约定
 
@@ -503,7 +503,7 @@ min(SUM(passedQuantity) - SUM(shipment.quantity),
 | `metadata` / `ip` | json? / text? | 附加上下文 |
 | `createdAt` | timestamp | 事件时间 |
 
-主数据创建、修改、停用均与业务写入在同一事务中写审计；审计失败会回滚业务。
+主数据创建、修改、停用均与业务写入在同一事务中写审计；审计失败会回滚业务。成功审计使用具体资源类型与业务动作；失败写操作在事务外由全局 `onError` 追加 `result=FAILURE`，`resourceType=HttpRequest`、`action=<method>.failed`，`metadata` 只保存 `method/path/statusCode/errorCode`，不保存请求体。通知标记已读写 `notification.read`（重复标记不重复写）。审计只追加，没有修改或删除 API；`requestId` 与响应头 `x-request-id` 对应。
 
 ## 迁移
 

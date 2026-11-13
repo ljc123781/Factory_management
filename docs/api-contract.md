@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v1.4（2026-11-12，T31 异常上报）
+版本：v1.5（2026-11-13，T32 审计）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -972,6 +972,15 @@ M 版不提供通用状态修改，也不支持撤销/删除。管理员调用�
 
 - ADMIN 可读任意记录；现场角色仅可读自己的记录，其余 404。
 - 无 PATCH/DELETE 接口，上报后不可修改。
+
+## 审计（R23）
+
+写操作统一追加 `AuditLog`，不新增审计查询、修改或删除接口；`GET/PATCH/PUT/DELETE /api/v1/audit-logs*` 均返回 404 `ROUTE_NOT_FOUND`。
+
+- 成功：与业务写入同一事务写 `result=SUCCESS`，`action` 如 `customer.create`、`arrival.create`、`notification.read`，带 `actorId`、`resourceType/resourceId`、`requestId`、脱敏 `before/after`。
+- 失败：事务回滚后由全局 `onError` 在事务外追加 `result=FAILURE`，`action=<method>.failed`、`resourceType=HttpRequest`、`resourceId` 为请求路径，`metadata` 仅含 `method/path/statusCode/errorCode`；不保存请求体，避免密码、令牌或业务内容落库。
+- `x-request-id` 请求头（≤128 字符）会原样作为 `requestId` 并回写响应头，可与审计行关联；缺省生成 UUID。
+- 脱敏在写入前递归执行，密码、secret、token、authorization、cookie、session、salt、credential、api key 等键替换为 `[REDACTED]`。
 
 ## 错误码索引（当前）
 

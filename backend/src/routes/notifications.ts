@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { writeAudit } from '../common/audit.js';
 import { prisma } from '../common/db.js';
 import { notFound } from '../common/errors.js';
 import { authenticate, requireRole } from '../auth/guards.js';
@@ -109,6 +110,17 @@ export const notificationRoutes: FastifyPluginAsync = async (app) => {
       if (!existing.readAt) {
         const readAt = new Date();
         await tx.notification.update({ where: { id }, data: { readAt } });
+        await writeAudit(tx, {
+          actorId: recipientId,
+          action: 'notification.read',
+          resourceType: 'Notification',
+          resourceId: id,
+          requestId: request.id,
+          result: 'SUCCESS',
+          before: { readAt: null },
+          after: { readAt },
+          ip: request.ip,
+        });
         return {
           row: { ...existing, readAt },
           unreadCount: await tx.notification.count({ where: { recipientId, readAt: null } }),

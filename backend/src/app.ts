@@ -3,9 +3,11 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { ZodError } from 'zod';
 import { config } from './config.js';
+import { writeAudit } from './common/audit.js';
 import { prisma } from './common/db.js';
-import { registerErrorHandler } from './common/errors.js';
+import { AppError, registerErrorHandler } from './common/errors.js';
 import { authRoutes } from './routes/auth.js';
 import { masterDataRoutes } from './routes/master-data.js';
 import { orderRoutes } from './routes/orders.js';
@@ -49,6 +51,51 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   app.addHook('onSend', async (request, reply) => {
     reply.header('x-request-id', request.id);
+  });
+
+  // Failed writes roll back the audit row written inside their transaction.
+  // Record a durable failure row outside that transaction instead. Only the
+  // route, actor and error code are stored; request bodies may contain secrets.
+  const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+  app.addHook('onError', async (request, _reply, error) => {
+    if (!mutatingMethods.has(request.method)) return;
+
+    const statusCode =
+      error instanceof ZodError
+        ? 400
+        : error instanceof AppError
+          ? error.statusCode
+          : typeof (error as { statusCode?: unknown }).statusCode === 'number'
+            ? ((error as { statusCode: number }).statusCode)
+            : 500;
+    const errorCode =
+      error instanceof AppError
+        ? error.code
+        : error instanceof ZodError
+          ? 'VALIDATION_ERROR'
+          : statusCode === 413
+            ? 'PAYLOAD_TOO_LARGE'
+            : statusCode === 415
+              ? 'UNSUPPORTED_MEDIA_TYPE'
+              : statusCode >= 400 && statusCode < 500
+                ? 'BAD_REQUEST'
+                : 'INTERNAL_ERROR';
+    const path = request.url.split('?')[0] ?? request.url;
+
+    try {
+      await writeAudit(prisma, {
+        actorId: request.auth?.user.id ?? null,
+        action: `${request.method.toLowerCase()}.failed`,
+        resourceType: 'HttpRequest',
+        resourceId: path,
+        requestId: request.id,
+        result: 'FAILURE',
+        metadata: { method: request.method, path, statusCode, errorCode },
+        ip: request.ip,
+      });
+    } catch (auditError) {
+      request.log.error({ err: auditError, requestId: request.id }, 'failed to write failure audit');
+    }
   });
 
   registerErrorHandler(app);

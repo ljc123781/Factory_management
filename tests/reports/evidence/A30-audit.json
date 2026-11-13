@@ -1,0 +1,99 @@
+{
+  "startedAt": "2026-11-13T15:54:25.939Z",
+  "finishedAt": "2026-11-13T15:54:26.453Z",
+  "checks": {
+    "loginSuccess": true,
+    "successWrite": true,
+    "requestIdEchoed": true,
+    "failedWriteRejected": true,
+    "failedWriteCode": true,
+    "failedLoginRejected": true,
+    "successAuditFound": true,
+    "successActorMatches": true,
+    "successResourceMatches": true,
+    "successResult": true,
+    "successAction": true,
+    "successTimePresent": true,
+    "successRequestId": true,
+    "failureAuditFound": true,
+    "failureActorMatches": true,
+    "failureResult": true,
+    "failureStatusCode": true,
+    "failureErrorCode": true,
+    "failureNoBody": true,
+    "loginAuditFound": true,
+    "loginFailureAuditFound": true,
+    "noPasswordInAudit": true,
+    "noTokenInAudit": true,
+    "noConnectionString": true,
+    "auditMutationRejected": true,
+    "auditCountUnchanged": true
+  },
+  "audit": {
+    "success": {
+      "id": "7c0b951e-1db8-45bd-9e12-8760ce1929ba",
+      "actorId": "70d86cfd-af70-4201-968a-2a709b4c3116",
+      "action": "customer.create",
+      "resourceType": "Customer",
+      "resourceId": "42c44583-e053-46c0-a86c-7cdfad1c453b",
+      "requestId": "a30-success-mwf5qdcj",
+      "result": "SUCCESS",
+      "before": null,
+      "after": {
+        "id": "42c44583-e053-46c0-a86c-7cdfad1c453b",
+        "code": "C-A30-mwf5qdcj",
+        "name": "A30 审计客户 mwf5qdcj",
+        "phone": null,
+        "active": true,
+        "createdAt": "2026-11-13T15:54:26.028Z",
+        "deletedAt": null,
+        "updatedAt": "2026-11-13T15:54:26.028Z",
+        "contactName": null
+      },
+      "metadata": null,
+      "createdAt": "2026-11-13T15:54:26.029"
+    },
+    "failure": {
+      "id": "ff08c9a0-52de-4578-aca9-604aaba9dc1c",
+      "actorId": "70d86cfd-af70-4201-968a-2a709b4c3116",
+      "action": "post.failed",
+      "resourceType": "HttpRequest",
+      "resourceId": "/api/v1/customers",
+      "requestId": "a30-failure-mwf5qdcj",
+      "result": "FAILURE",
+      "before": null,
+      "after": null,
+      "metadata": {
+        "path": "/api/v1/customers",
+        "method": "POST",
+        "errorCode": "VALIDATION_ERROR",
+        "statusCode": 400
+      },
+      "createdAt": "2026-11-13T15:54:26.036"
+    },
+    "loginFailure": {
+      "id": "af6d89f5-6650-4f6c-b250-7688fa9334b1",
+      "actorId": null,
+      "action": "post.failed",
+      "resourceType": "HttpRequest",
+      "resourceId": "/api/v1/auth/login",
+      "requestId": "a30-login-bad-mwf5qdcj",
+      "result": "FAILURE",
+      "before": null,
+      "after": null,
+      "metadata": {
+        "path": "/api/v1/auth/login",
+        "method": "POST",
+        "errorCode": "INVALID_CREDENTIALS",
+        "statusCode": 401
+      },
+      "createdAt": "2026-11-13T15:54:26.076"
+    }
+  },
+  "tamperStatuses": [
+    404,
+    404,
+    404
+  ],
+  "status": "PASS"
+}
