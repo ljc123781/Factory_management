@@ -1,0 +1,24 @@
+{
+  "startedAt": "2026-11-14T05:57:13.344Z",
+  "cleanRoot": "D:\\data\\factory-t34-clean",
+  "cleanCommit": "af6aa2082a734450fab7079110be5ef2d9e5dc6d",
+  "checks": {
+    "fullFlow": true,
+    "amount": true,
+    "orderVisibleInBrowser": true,
+    "nineStages": true,
+    "backendDownError": true,
+    "orderVisibleAfterRestart": true,
+    "secondBrowserSeesOrder": true,
+    "cleanMigrations": true
+  },
+  "order": {
+    "id": "4cc4e7b6-010f-4dfd-931f-79ddeec6cec6",
+    "orderNo": "ORD-20261114-0003",
+    "status": "COMPLETED",
+    "totalAmountCents": 125000
+  },
+  "appliedMigrations": 25,
+  "finishedAt": "2026-11-14T05:57:25.553Z",
+  "status": "PASS"
+}

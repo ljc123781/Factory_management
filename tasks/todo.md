@@ -41,9 +41,21 @@
 | T31 | 异常上报 + A29 | R22 | 已完成 |
 | T32 | 审计接入 + A30 | R23 | 已完成 |
 | T33 | 迁移/seed/备份恢复 + A33/A34 | R26 | 已完成 |
-| T34 | 干净环境与浏览器闭环 | R26 | 未开始 |
+| T34 | 干净环境与浏览器闭环 | R26 | 已完成 |
 | T35 | 文档定稿与功能状态表 | R27 | 未开始 |
 | T36 | 演示彩排与提交 | R27 | 未开始 |
+
+## T34：干净环境与浏览器闭环（已完成）
+
+- [x] 在独立目录 `D:\data\factory-t34-clean` 从 `af6aa20` clone，`pnpm install --frozen-lockfile` 成功
+- [x] 独立 `.env`（PORT 3103、`factory_clean_t34`、隔离 uploads）；`db:generate`、`db:deploy`（25 条迁移）、受控 seed 成功
+- [x] 发现并修正干净安装缺口：README 首启补 `db:generate` 与 `db:deploy`，`docs/operations.md` 同步
+- [x] 五角色真实 API 全流程建单并完成 100 件订单；浏览器核对已完成状态与九阶段
+- [x] 停止/重启 API 后订单仍可读；第二个 Edge profile 重新登录后仍可见
+- [x] 关闭后端时前端显示“无法确认登录状态”，不展示样例或空列表假成功
+- [x] `t34-clean.mjs` 8/8 PASS、`T34-clean-environment.json`；截图 `T34-clean-order.png`、`T34-backend-down.png`、`T34-clean-second-browser.png`
+- [x] `tests/reports/T34-clean.md`；README/feature-status R26 更新
+- [x] 全量回归 30 文件 237 项通过；`verify.cmd` PASS=11 FAIL=0 SKIP=1；提交推送
 
 ## T33：迁移/seed/备份恢复（已完成）
 

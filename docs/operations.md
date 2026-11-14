@@ -65,6 +65,8 @@ Error: 无法连接测试数据库（127.0.0.1:55432）：connect ECONNREFUSED �
 ```powershell
 & 'D:\tools\pgsql\bin\createdb.exe' -h 127.0.0.1 -p 55432 -U postgres factory_clean_demo
 $env:DATABASE_URL='postgresql://postgres@127.0.0.1:55432/factory_clean_demo?schema=public'
+# 干净 clone 必须先生成 Prisma Client；跳过会在 seed/typecheck 报缺少导出
+pnpm --filter @factory/backend db:generate
 pnpm --filter @factory/backend db:deploy
 $env:SEED_CONFIRM_DATABASE='factory_clean_demo'
 pnpm --filter @factory/backend db:seed

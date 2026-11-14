@@ -1,6 +1,6 @@
 # 功能状态表（R01–R27）
 
-版本：v3.4 ｜ 更新：2026-11-14 ｜ 阶段：T01–T33（订单时间线、库存、利润、附件、导出、通知、看板、异常上报、审计、备份恢复）
+版本：v3.5 ｜ 更新：2026-11-14 ｜ 阶段：T01–T34（订单时间线、库存、利润、附件、导出、通知、看板、异常上报、审计、备份恢复、干净安装）
 说明：`未实现` 表示无可运行行为；`部分实现` 表示只有基础设施、尚不满足该条 M 的可观察验收；**不预填“已验收”**。F 全部未选做。
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
@@ -30,7 +30,7 @@
 | R23 审计 | M | 已实现（成功审计与业务同事务；失败写操作由全局钩子追加 FAILURE；requestId/actor/resource/result/脱敏；无审计改删接口） | `backend/src/common/audit.ts`、`backend/src/app.ts`、`backend/src/routes/notifications.ts`、`backend/tests/integration/audit.test.ts` | A30 26 项通过：成功/失败 requestId 关联、登录秘密不入库、普通角色 PATCH/PUT/DELETE 404 且总数不变；F 审计检索未做 |
 | R24 重试与弱网 | M | 部分实现（到货登记超时/中断后显示结果未知，保留幂等键并支持查询/同键重试；其他写接口尚未统一接入） | `frontend/src/lib/api.ts`、`frontend/src/pages/tablet/LogisticsPage.tsx`、`backend/src/routes/arrivals.ts` | A07 已覆盖到货场景；全站级弱网重试与提示待 T22/T25 |
 | R25 可靠性 | M | 已实现（配置校验、统一错误、幂等执行器、审计、金额工具、真实 DB 事务；T25 增加 20 轮并发扣减/首建、同键并发、A32 故障注入套件） | `backend/src/common/idempotency.ts`、`audit.ts`、`backend/tests/integration/reliability.test.ts`、`inventory.test.ts` | T25 22 文件 198 项通过；A19/A20/A32 已覆盖 |
-| R26 环境交付 | M | 部分实现（干净安装、真实 DB、迁移、受控 seed、备份与恢复到隔离库已完成；A33 的浏览器关闭后端错误态、换浏览器闭环待 T34） | `scripts/backup.ps1`、`scripts/restore.ps1`、`backend/prisma/seed.ts`、`tests/reports/evidence/a33-a34-drill.mjs` | A33/A34 数据层 15 项通过；备份 manifest 含 SHA-256 与 git commit，恢复不覆盖源库 |
+| R26 环境交付 | M | 已实现（干净 clone 安装、迁移、受控 seed、备份/恢复到隔离库；浏览器全流程、重启读回、第二会话可见、后端关闭错误态均已验收） | `scripts/backup.ps1`、`scripts/restore.ps1`、`backend/prisma/seed.ts`、`tests/reports/evidence/a33-a34-drill.mjs`、`tests/reports/evidence/t34-clean.mjs` | A33/A34 数据层 15 项、T34 浏览器 8/8 通过；备份 manifest 含 SHA-256 与 git commit，恢复不覆盖源库 |
 | R27 AI 与文档 | M | 部分实现（README/AGENTS/CONSTRAINTS/plan/todo/报告） | 根目录与 `tests/reports/` | PRD、接口/数据/权限/状态文档、完整测试记录未齐（T35） |
 
 ## F 状态
