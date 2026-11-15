@@ -1,0 +1,105 @@
+{
+  "task": "T35",
+  "acceptance": "A35",
+  "status": "PASS",
+  "checkedAt": "2026-11-15",
+  "checks": [
+    {
+      "id": "A35-1",
+      "name": "PRD covers product goals, roles, flow, rules, M/F scope and limits",
+      "result": "PASS",
+      "evidence": [
+        "PRD-factory.md",
+        "PRD-factory.md#3-角色与权限",
+        "PRD-factory.md#4-端到端流程",
+        "PRD-factory.md#5-业务规则",
+        "PRD-factory.md#6-功能范围m",
+        "PRD-factory.md#8-明确不做f",
+        "PRD-factory.md#9-已知限制"
+      ]
+    },
+    {
+      "id": "A35-2",
+      "name": "Traceability table has 27 requirements and resolves to API, tables, implementation, tests and evidence",
+      "result": "PASS",
+      "detail": "CSV parsed as 27 rows x 10 columns; referenced repository paths all exist",
+      "evidence": ["docs/需求追溯表.csv"]
+    },
+    {
+      "id": "A35-3",
+      "name": "README commands and versions are real; clean install path was executed",
+      "result": "PASS",
+      "detail": "T34 clean clone executed pnpm install --frozen-lockfile, db:generate, db:deploy (25 migrations), guarded seed; verify.cmd run on main tree",
+      "evidence": ["README.md", "docs/operations.md", "tests/reports/T34-clean.md", "tests/reports/evidence/T34-clean-environment.json"]
+    },
+    {
+      "id": "A35-4",
+      "name": "Every M/F status is filled truthfully; partial/not-applicable are not presented as complete",
+      "result": "PASS",
+      "detail": "R24 remains PARTIAL with concrete gap; R06 NOT_APPLICABLE; R18 NOT_PROVIDED; all F marked not selected",
+      "evidence": ["docs/feature-status.md", "docs/需求追溯表.csv", "PRD-factory.md#9-已知限制"]
+    },
+    {
+      "id": "A35-5",
+      "name": "AI collaboration log contains 5 real cases with failure and retest",
+      "result": "PASS",
+      "detail": "Cases: timeline selector, fixed-position screenshot, multipart traversal, clean-install Prisma generate, restore amount SQL",
+      "evidence": ["docs/ai-log.md"]
+    },
+    {
+      "id": "A35-6",
+      "name": "Document index and cross-links resolve; no dangling docs",
+      "result": "PASS",
+      "detail": "Automated Path check over README/PRD/docs index/ai-log/traceability found no missing referenced repository paths",
+      "evidence": ["docs/README.md", "README.md", "PRD-factory.md", "docs/ai-log.md"]
+    }
+  ],
+  "verification": {
+    "traceability": "27 rows x 10 columns parsed by Import-Csv",
+    "pathCheck": "all referenced repository paths exist",
+    "verify": "PASS=11 FAIL=0 SKIP=1 (only Vite dev proxy; backend tests PASS, health/ready PASS)",
+    "report": "tests/reports/T35-docs.md"
+  },
+  "spotChecks": [
+    {
+      "requirement": "R03 订单",
+      "prd": "PRD-factory.md §5.1 / §6",
+      "api": "docs/api-contract.md（Orders）",
+      "tables": ["Order", "OrderItem", "SequenceCounter"],
+      "implementation": ["backend/src/routes/orders.ts", "backend/src/orders/order-number.ts", "frontend/src/pages/admin/OrdersPage.tsx"],
+      "tests": ["backend/tests/integration/orders.test.ts"],
+      "evidence": ["tests/reports/T14-order-pages.md", "tests/reports/evidence/T14-order-readback.png"],
+      "result": "traced"
+    },
+    {
+      "requirement": "R17 附件",
+      "prd": "PRD-factory.md §5.5 / §6",
+      "api": "docs/api-contract.md（Attachments v1.5）",
+      "tables": ["OrderAttachment"],
+      "implementation": ["backend/src/routes/attachments.ts", "frontend/src/pages/admin/orders/OrderAttachments.tsx"],
+      "tests": ["backend/tests/integration/attachments.test.ts"],
+      "evidence": ["tests/reports/evidence/A24-browser.json"],
+      "result": "traced"
+    },
+    {
+      "requirement": "R24 重试与弱网",
+      "prd": "PRD-factory.md §9（部分实现，不声称全站完成）",
+      "api": "docs/api-contract.md（arrivals / Idempotency-Key）",
+      "tables": ["Arrival", "IdempotencyRecord"],
+      "implementation": ["frontend/src/pages/tablet/LogisticsPage.tsx", "backend/src/common/idempotency.ts"],
+      "tests": ["backend/tests/integration/arrivals.test.ts"],
+      "evidence": ["tests/reports/evidence/A07-browser.json"],
+      "result": "traced-partial"
+    },
+    {
+      "requirement": "R26 环境交付",
+      "prd": "PRD-factory.md §7 / §9",
+      "api": "/api/v1/health, /api/v1/ready",
+      "tables": ["PostgreSQL dump + uploads + manifest"],
+      "implementation": ["scripts/backup.ps1", "scripts/restore.ps1", "backend/prisma/seed.ts"],
+      "tests": ["tests/reports/evidence/a33-a34-drill.mjs", "tests/reports/evidence/t34-clean.mjs"],
+      "evidence": ["tests/reports/evidence/A33-A34-drill.json", "tests/reports/evidence/T34-clean-environment.json"],
+      "result": "traced"
+    }
+  ]
+}

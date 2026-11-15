@@ -1,22 +1,35 @@
 # 文档索引
 
-版本：v1.7（2026-11-08，T21 发货触发与登记）
+版本：v1.8 ｜ 更新：2026-11-15 ｜ 阶段：T35 文档定稿
 
-| 文档 | 内容 | 状态 |
+| 文档 | 内容 | 版本/状态 |
 | --- | --- | --- |
-| [feature-status.md](feature-status.md) | R01–R27 的 M 实际完成度 | 持续更新 |
-| [api-contract.md](api-contract.md) | 接口合同（方法、权限、Schema、错误、幂等） | v0.6（T21：至发货） |
-| [data-dictionary.md](data-dictionary.md) | 数据模型、约束、索引、敏感性 | v0.6（T21：至发货） |
-| `state-and-quantity.md` | 状态迁移、三条数量公式、拒绝条件 | T12 起创建 |
-| [permissions.md](permissions.md) | 五角色资源/字段/文件权限矩阵 | v0.1（T08） |
-| `operations.md` | 启停、日志、迁移、备份恢复、回退 | T33 前完成 |
-| `ai-log.md` | 真实 AI 协作案例（问题、判断、失败、复测） | 持续追加 |
-| `traceability.csv` | 需求 → 接口 → 表 → 实现 → 测试 | T35 定稿 |
+| [../PRD-factory.md](../PRD-factory.md) | 产品目标、角色、端到端流程、业务规则、M/F 边界、验收与限制 | v1.0（T35） |
+| [feature-status.md](feature-status.md) | R01–R27 的 M 实际完成度与证据；F 未选做 | v3.6（T35） |
+| [需求追溯表.csv](需求追溯表.csv) | 需求 → M/F → 接口 → 表 → 实现 → 测试/证据 → 状态/限制 | T35 定稿 |
+| [api-contract.md](api-contract.md) | 接口合同（方法、权限、Schema、错误码、幂等、响应头） | v1.5（T32） |
+| [data-dictionary.md](data-dictionary.md) | 数据模型、约束、索引、派生口径、迁移 | v1.5（T32） |
+| [permissions.md](permissions.md) | 五角色资源/字段/文件权限矩阵 | T08 基线；T17–T31 增补 |
+| [operations.md](operations.md) | 启停、日志、迁移、受控 seed、备份恢复、排错 | T34 更新 |
+| [ai-log.md](ai-log.md) | 5 个真实 AI 协作案例（问题、建议、判断、失败、复测） | v1.0（T35） |
+| [../README.md](../README.md) | 安装、启动、演示账号、验证命令、已知限制 | T35 更新 |
+| [../AGENTS.md](../AGENTS.md) | 仓库协作与交付规则 | 持续有效 |
+| [../CONSTRAINTS.md](../CONSTRAINTS.md) | 硬约束与验收边界 | 持续有效 |
+| [../tasks/plan.md](../tasks/plan.md) | 27 天计划与任务映射 | 持续更新 |
+| [../tasks/todo.md](../tasks/todo.md) | 逐任务实际进度 | T35 更新 |
+
+## 证据目录
+
+- `tests/reports/`：按任务/验收项编号的报告（T01–T35、A04–A35 等）。
+- `tests/reports/evidence/`：浏览器 JSON、截图、导出样本、恢复结果与演练脚本。
 
 ## 阅读顺序
 
-1. 根目录 `README.md`：如何启动与自检。
-2. `tasks/plan.md`、`tasks/todo.md`：范围、排期、实际进度。
-3. `docs/feature-status.md`：当前到底做完了什么（以代码与测试为准，不以计划为准）。
+1. 根目录 [README.md](../README.md)：安装、启动、演示账号、验证。
+2. [PRD-factory.md](../PRD-factory.md)：系统要解决什么、角色与规则、明确不做什么。
+3. [需求追溯表.csv](需求追溯表.csv)：随机抽一条 R，按行追到实现、测试与证据。
+4. [feature-status.md](feature-status.md)：实际完成度；部分实现/不适用均如实标注。
+5. [api-contract.md](api-contract.md) 与 [data-dictionary.md](data-dictionary.md)：接口与数据结构。
+6. [operations.md](operations.md)：运行、排错、备份恢复。
 
-> 本文档索引会随实现更新；未创建的文档不会提前列出为“已完成”。
+> 未实现的 F 能力不会提前列为完成；部分实现的 R24 在 PRD、feature-status 与追溯表中保持同一口径。
