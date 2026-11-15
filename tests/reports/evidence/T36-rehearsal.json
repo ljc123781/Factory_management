@@ -1,0 +1,131 @@
+{
+  "startedAt": "2026-11-15T06:35:36.934Z",
+  "api": "http://127.0.0.1:3104/api/v1",
+  "web": "http://127.0.0.1:4176",
+  "version": "T36 final rehearsal",
+  "checks": {
+    "fiveRolesLogin": true,
+    "orderCreated": true,
+    "fullFlowCompleted": true,
+    "amountCents": true,
+    "thirteenEvents": true,
+    "nineStages": true,
+    "electroplatingNotApplicable": true,
+    "profitMatchesA22": true,
+    "attachmentRoundTrip": true,
+    "notificationsForOrder": true,
+    "dashboardCountsCompleted": true,
+    "exportContainsOrder": true,
+    "uiDashboardVisible": true,
+    "uiOrderTimeline": true,
+    "uiAttachmentVisible": true,
+    "uiNotificationsVisible": true
+  },
+  "details": {
+    "orderCreated": {
+      "orderNo": "ORD-20261115-0001",
+      "requestId": "74e778a3-45d6-4fec-b243-33336b030612"
+    },
+    "fullFlowCompleted": "COMPLETED",
+    "amountCents": 125000,
+    "thirteenEvents": [
+      "ORDER_CREATED",
+      "PURCHASE_CREATED",
+      "ARRIVAL_RECORDED",
+      "PRODUCTION_DISPATCHED",
+      "PRODUCTION_REPORTED",
+      "QC_DISPATCHED",
+      "QC_RECORDED",
+      "QC_PASSED",
+      "PACKING_DISPATCHED",
+      "PACKING_RECORDED",
+      "SHIPMENT_TRIGGERED",
+      "SHIPMENT_RECORDED",
+      "ORDER_COMPLETED"
+    ],
+    "nineStages": [
+      "ORDER:DONE",
+      "PURCHASE:DONE",
+      "ARRIVAL:DONE",
+      "PRODUCTION:DONE",
+      "QC:DONE",
+      "PACKING:DONE",
+      "SHIPPING:DONE",
+      "COMPLETED:DONE",
+      "ELECTROPLATING:NOT_APPLICABLE"
+    ],
+    "profitMatchesA22": {
+      "salesCents": 125000,
+      "purchaseCents": 25200,
+      "productionCents": 12000,
+      "grossProfitCents": 87800,
+      "grossMarginPercent": 70.24
+    },
+    "attachmentRoundTrip": {
+      "id": "c468439e-8252-4301-ba44-9564cc817bfa",
+      "bytes": 91
+    },
+    "notificationsForOrder": {
+      "count": 13,
+      "unread": 13
+    },
+    "dashboardCountsCompleted": {
+      "scope": "ALL_ORDERS",
+      "totalOrders": 1,
+      "byStatus": [
+        {
+          "status": "PENDING_PURCHASE",
+          "label": "待采购",
+          "count": 0
+        },
+        {
+          "status": "PURCHASING",
+          "label": "采购中",
+          "count": 0
+        },
+        {
+          "status": "IN_PRODUCTION",
+          "label": "生产中",
+          "count": 0
+        },
+        {
+          "status": "PENDING_QC",
+          "label": "待质检",
+          "count": 0
+        },
+        {
+          "status": "QC_DONE",
+          "label": "质检完成",
+          "count": 0
+        },
+        {
+          "status": "PACKING",
+          "label": "包装中",
+          "count": 0
+        },
+        {
+          "status": "SHIPPING",
+          "label": "发货中",
+          "count": 0
+        },
+        {
+          "status": "COMPLETED",
+          "label": "已完成",
+          "count": 1
+        }
+      ],
+      "calculatedAt": "2026-11-15T06:35:37.678Z"
+    },
+    "exportContainsOrder": {
+      "orderNo": "ORD-20261115-0001",
+      "amount": 1250
+    }
+  },
+  "order": {
+    "id": "d1982267-9603-4c04-ac53-6fd7eeaf20aa",
+    "orderNo": "ORD-20261115-0001",
+    "requestId": "74e778a3-45d6-4fec-b243-33336b030612"
+  },
+  "finishedAt": "2026-11-15T06:35:44.008Z",
+  "status": "PASS"
+}

@@ -1,6 +1,6 @@
 # 功能状态表（R01–R27）
 
-版本：v3.6 ｜ 更新：2026-11-15 ｜ 阶段：T01–T35（订单时间线、库存、利润、附件、导出、通知、看板、异常上报、审计、备份恢复、干净安装、文档定稿）
+版本：v3.7 ｜ 更新：2026-11-15 ｜ 阶段：T01–T36（订单时间线、库存、利润、附件、导出、通知、看板、异常上报、审计、备份恢复、干净安装、文档定稿、最终彩排）
 说明：`未实现` 表示无可运行行为；`部分实现` 表示只有基础设施、尚不满足该条 M 的可观察验收；**不预填“已验收”**。F 全部未选做。
 
 | 需求 | 层级 | 当前状态 | 实现位置 | 证据/限制 |
@@ -31,7 +31,7 @@
 | R24 重试与弱网 | M | 部分实现（到货登记超时/中断后显示结果未知，保留幂等键并支持查询/同键重试；其他写接口有统一错误提示与幂等键，但无持久草稿/待同步队列） | `frontend/src/lib/api.ts`、`frontend/src/pages/tablet/LogisticsPage.tsx`、`backend/src/routes/arrivals.ts`、`backend/src/common/idempotency.ts` | A07 已覆盖到货场景；T35 定稿仍标部分实现，不把全站弱网写成已完成（见 PRD 第 9 节） |
 | R25 可靠性 | M | 已实现（配置校验、统一错误、幂等执行器、审计、金额工具、真实 DB 事务；T25 增加 20 轮并发扣减/首建、同键并发、A32 故障注入套件） | `backend/src/common/idempotency.ts`、`audit.ts`、`backend/tests/integration/reliability.test.ts`、`inventory.test.ts` | T25 22 文件 198 项通过；A19/A20/A32 已覆盖 |
 | R26 环境交付 | M | 已实现（干净 clone 安装、迁移、受控 seed、备份/恢复到隔离库；浏览器全流程、重启读回、第二会话可见、后端关闭错误态均已验收） | `scripts/backup.ps1`、`scripts/restore.ps1`、`backend/prisma/seed.ts`、`tests/reports/evidence/a33-a34-drill.mjs`、`tests/reports/evidence/t34-clean.mjs` | A33/A34 数据层 15 项、T34 浏览器 8/8 通过；备份 manifest 含 SHA-256 与 git commit，恢复不覆盖源库 |
-| R27 AI 与文档 | M | 已实现（PRD、README、AGENTS、CONSTRAINTS、接口/数据/权限/运营/状态文档、需求追溯表、5 个真实 AI 案例、测试报告与证据） | `PRD-factory.md`、`README.md`、`AGENTS.md`、`CONSTRAINTS.md`、`docs/` | A35 文档审计 6 项通过；README 首次启动命令在 T34 干净 clone 上实测；`docs/需求追溯表.csv` 覆盖 R01–R27；R24 部分实现与全部 F 未选做均如实标注 |
+| R27 AI 与文档 | M | 已实现（PRD、README、AGENTS、CONSTRAINTS、接口/数据/权限/运营/状态文档、需求追溯表、5 个真实 AI 案例、演示脚本、提交说明、测试报告与证据） | `PRD-factory.md`、`README.md`、`SUBMISSION.md`、`AGENTS.md`、`CONSTRAINTS.md`、`docs/` | A35 文档审计 6 项通过；T36 彩排 16/16；README 首次启动命令在 T34 干净 clone 上实测；`docs/需求追溯表.csv` 覆盖 R01–R27；R24 部分实现与全部 F 未选做均如实标注 |
 
 ## F 状态
 
