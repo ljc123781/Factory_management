@@ -148,4 +148,5 @@ D:\dsh-workspace\ds_project\Factory_management\factory-system-T36.zip
 - [x] 备份恢复到隔离环境记录（T33）
 - [x] 演示脚本与彩排（T36）
 - [x] 已知限制、依赖许可、AI 使用说明
-- [ ] 推送远程并生成最终源码包（执行后勾选）
+- [x] 推送远程（T35 `da34d9a`、T36 最终提交已同步 `origin/master`）
+- [x] 生成最终源码包 `factory-system-T36.zip`（由最终 HEAD 的 `git archive` 生成）
