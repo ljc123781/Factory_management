@@ -127,6 +127,11 @@ export async function runIdempotent<T>(options: RunIdempotentOptions<T>): Promis
           // The conflicting transaction rolled back between our INSERT and SELECT.
           throw conflict('IDEMPOTENCY_RETRY', '幂等记录正在变化，请重试');
         }
+        // A key belongs to the principal that claimed it. Do not replay another
+        // operator's stored response, even when the request body matches.
+        if (existing.actorId !== (options.actorId ?? null)) {
+          throw conflict('IDEMPOTENCY_KEY_REUSED', '同一个幂等键已被其他操作人使用', { scope });
+        }
         if (existing.requestHash !== requestHash) {
           throw conflict('IDEMPOTENCY_KEY_REUSED', '同一个幂等键被用于不同的请求内容', { scope });
         }

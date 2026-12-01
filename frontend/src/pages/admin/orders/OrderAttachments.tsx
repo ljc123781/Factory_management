@@ -197,6 +197,7 @@ export default function OrderAttachments({ orderId }: { orderId: string }) {
         columns={columns}
         dataSource={query.data?.data ?? []}
         pagination={false}
+        scroll={{ x: 900 }}
         locale={{ emptyText: '暂无附件' }}
       />
     </Card>

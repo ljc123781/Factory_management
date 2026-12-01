@@ -99,6 +99,22 @@ describe('T25 reliability suite', () => {
     }
   }, 60_000);
 
+  it('20 rounds: two independent +1 requests from 10 reach 12', async () => {
+    for (let round = 0; round < 20; round += 1) {
+      const part = await createPart(`T25-PLUS-${round}`, 10);
+      const [left, right] = await Promise.all([
+        adjustPart(part.id, 1, `T25-PLUS-${round}-a`, '并发入库 A'),
+        adjustPart(part.id, 1, `T25-PLUS-${round}-b`, '并发入库 B'),
+      ]);
+      expect([left.status, right.status]).toEqual([200, 200]);
+
+      const inventory = await prisma.partInventory.findUniqueOrThrow({ where: { partId: part.id } });
+      expect(inventory.quantity).toBe(12);
+      const logs = await prisma.inventoryLog.findMany({ where: { partInventoryId: inventory.id } });
+      expect(logs.filter((log) => log.delta === 1)).toHaveLength(2);
+    }
+  }, 60_000);
+
   it('20 rounds: concurrent first +1 creates one product identity and two ledger rows', async () => {
     for (let round = 0; round < 20; round += 1) {
       const productName = `T25 并发成品 ${round}`;
@@ -156,9 +172,12 @@ describe('T25 reliability suite', () => {
       FOR EACH ROW EXECUTE FUNCTION t25_fail_inventory_log();
     `);
 
+    let requestId = '';
     try {
       const response = await adjustPart(part.id, 5, 'T25-A32-key', 'A32 注入失败');
       expect(response.status).toBe(500);
+      requestId = response.headers.get('x-request-id') ?? '';
+      expect(requestId).not.toBe('');
     } finally {
       await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS t25_fail_inventory_log ON "InventoryLog"');
       await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS t25_fail_inventory_log()');
@@ -168,6 +187,23 @@ describe('T25 reliability suite', () => {
     expect(await prisma.inventoryLog.count({ where: { partId: part.id } })).toBe(0);
     expect(await prisma.auditLog.count({ where: { resourceId: part.id } })).toBe(0);
     expect(await prisma.idempotencyRecord.count({ where: { key: 'T25-A32-key' } })).toBe(0);
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const failureAudit = await prisma.auditLog.findFirst({
+      where: { requestId, result: 'FAILURE' },
+    });
+    expect(failureAudit).not.toBeNull();
+    expect(failureAudit).toMatchObject({
+      action: 'post.failed',
+      resourceType: 'HttpRequest',
+      result: 'FAILURE',
+    });
+    expect(failureAudit?.resourceId).toContain('/inventory/parts/adjust');
+    expect(failureAudit?.metadata).toMatchObject({
+      method: 'POST',
+      statusCode: 500,
+      errorCode: 'INTERNAL_ERROR',
+    });
 
     const retry = await adjustPart(part.id, 5, 'T25-A32-key', 'A32 恢复后重试');
     expect(retry.status).toBe(200);

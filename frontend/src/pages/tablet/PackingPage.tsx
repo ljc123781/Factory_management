@@ -34,12 +34,38 @@ interface PackingResult {
   remainingQuantity: number;
 }
 
+interface PackingDraft {
+  key: string;
+  quantity: number | null;
+  remark: string;
+}
+
 function storageKey(orderId: string) {
   return `factory:packing-attempt:${orderId}`;
 }
 
-function readKey(orderId: string) {
-  return sessionStorage.getItem(storageKey(orderId));
+function readDraft(orderId: string): PackingDraft | null {
+  const raw = sessionStorage.getItem(storageKey(orderId));
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<PackingDraft>;
+    if (typeof parsed.key !== 'string' || !parsed.key) return null;
+    return {
+      key: parsed.key,
+      quantity: typeof parsed.quantity === 'number' ? parsed.quantity : null,
+      remark: typeof parsed.remark === 'string' ? parsed.remark : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(orderId: string, draft: PackingDraft) {
+  sessionStorage.setItem(storageKey(orderId), JSON.stringify(draft));
+}
+
+function clearDraft(orderId: string) {
+  sessionStorage.removeItem(storageKey(orderId));
 }
 
 function formatDate(value: string) {
@@ -69,10 +95,15 @@ export default function PackingPage() {
   const [success, setSuccess] = useState<PackingResult | null>(null);
 
   function openItem(item: PackingQueueItem) {
+    const draft = readDraft(item.orderId);
     setSelected(item);
-    setQuantity(item.remainingQuantity);
-    setRemark('');
-    setUnknown(null);
+    setQuantity(draft?.quantity ?? item.remainingQuantity);
+    setRemark(draft?.remark ?? '');
+    setUnknown(
+      draft
+        ? { key: draft.key, message: '上次提交结果未确认；可刷新结果或使用同一幂等键重试。' }
+        : null,
+    );
     setError(null);
     setSuccess(null);
   }
@@ -90,6 +121,7 @@ export default function PackingPage() {
       setError(`包装数量必须为 1–${selected.remainingQuantity} 的整数`);
       return;
     }
+    writeDraft(selected.orderId, { key, quantity, remark });
     setSubmitting(true);
     setError(null);
     try {
@@ -99,7 +131,7 @@ export default function PackingPage() {
         { 'Idempotency-Key': key },
         TIMEOUT_MS,
       );
-      sessionStorage.removeItem(storageKey(selected.orderId));
+      clearDraft(selected.orderId);
       setSuccess(result.data);
       setUnknown(null);
       void queryClient.invalidateQueries({ queryKey: ['packing', 'queue'] });
@@ -107,9 +139,10 @@ export default function PackingPage() {
     } catch (caught) {
       const apiError = caught instanceof ApiError ? caught : null;
       if (apiError && UNKNOWN_CODES.has(apiError.code)) {
-        sessionStorage.setItem(storageKey(selected.orderId), key);
+        writeDraft(selected.orderId, { key, quantity, remark });
         setUnknown({ key, message: apiError.message });
       } else {
+        clearDraft(selected.orderId);
         setError(apiError?.message ?? '包装登记失败，请稍后重试');
         void message.error('包装登记失败');
       }
@@ -120,8 +153,7 @@ export default function PackingPage() {
 
   function startSubmit() {
     if (!selected) return;
-    const key = readKey(selected.orderId) ?? crypto.randomUUID();
-    sessionStorage.setItem(storageKey(selected.orderId), key);
+    const key = readDraft(selected.orderId)?.key ?? crypto.randomUUID();
     void submit(key);
   }
 
@@ -132,7 +164,7 @@ export default function PackingPage() {
       await queue.refetch();
       const stillPending = (queue.data?.data ?? []).some((item) => item.orderId === selected.orderId);
       if (!stillPending) {
-        sessionStorage.removeItem(storageKey(selected.orderId));
+        clearDraft(selected.orderId);
         void message.success('该订单已包装完成');
         close();
       } else {

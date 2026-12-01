@@ -1,0 +1,52 @@
+{
+  "startedAt": "2026-12-01T14:01:58.148Z",
+  "orderNo": "ORD-20261201-0002",
+  "viewports": {
+    "dashboard_1440": {
+      "innerWidth": 1440,
+      "scrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "overflowX": "visible"
+    },
+    "order_1440": {
+      "innerWidth": 1440,
+      "scrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "overflowX": "visible"
+    },
+    "dashboard_1024": {
+      "innerWidth": 1024,
+      "scrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "overflowX": "visible"
+    },
+    "order_1024": {
+      "innerWidth": 1024,
+      "scrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "overflowX": "visible"
+    },
+    "dashboard_390": {
+      "innerWidth": 390,
+      "scrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "overflowX": "visible"
+    },
+    "order_390": {
+      "innerWidth": 390,
+      "scrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "overflowX": "visible"
+    }
+  },
+  "checks": {
+    "dashboard_1440": true,
+    "order_1440": true,
+    "dashboard_1024": true,
+    "order_1024": true,
+    "dashboard_390": true,
+    "order_390": true
+  },
+  "finishedAt": "2026-12-01T14:02:06.998Z",
+  "status": "PASS"
+}

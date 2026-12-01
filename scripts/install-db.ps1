@@ -10,7 +10,14 @@ $PgBin = Join-Path $InstallDir 'pgsql\bin'
 
 # 1. Extract the portable binaries once.
 if (-not (Test-Path (Join-Path $PgBin 'initdb.exe'))) {
-  if (-not (Test-Path $ZipPath)) { throw "PostgreSQL zip not found: $ZipPath" }
+  if (-not (Test-Path $ZipPath)) {
+    throw @"
+PostgreSQL 便携包未找到：$ZipPath
+请从 https://www.enterprisedb.com/download-postgresql-binaries 下载 Windows x64 binaries，
+或用 -ZipPath 指定已下载文件，例如：
+  .\scripts\install-db.cmd -ZipPath 'D:\Downloads\postgresql-17.6-1-windows-x64-binaries.zip'
+"@
+  }
   Write-Host "Extracting $ZipPath -> $InstallDir ..."
   Expand-Archive -Path $ZipPath -DestinationPath $InstallDir -Force
 }

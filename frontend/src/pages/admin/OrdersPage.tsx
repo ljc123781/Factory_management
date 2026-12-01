@@ -167,6 +167,7 @@ export default function OrdersPage() {
           columns={columns}
           dataSource={query.data?.data ?? []}
           loading={query.isLoading}
+          scroll={{ x: 960 }}
           locale={{ emptyText: '还没有订单，先新建一张订单' }}
           pagination={{
             current: page,

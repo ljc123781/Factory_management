@@ -422,6 +422,7 @@ export default function OrderDetailPage() {
                     rowKey="id"
                     size="small"
                     pagination={false}
+                    scroll={{ x: 640 }}
                     dataSource={packingInfo.records}
                     columns={[
                       { title: '包装时间', dataIndex: 'packedAt', key: 'packedAt', render: (value: string) => formatBusinessDateTime(value) },
@@ -482,6 +483,7 @@ export default function OrderDetailPage() {
                     rowKey="id"
                     size="small"
                     pagination={false}
+                    scroll={{ x: 640 }}
                     dataSource={shipmentInfo.records}
                     columns={[
                       {
@@ -588,6 +590,7 @@ export default function OrderDetailPage() {
               columns={columns}
               dataSource={order.items}
               pagination={false}
+              scroll={{ x: 760 }}
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
               <Space>

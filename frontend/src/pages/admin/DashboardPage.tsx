@@ -326,16 +326,16 @@ export default function DashboardPage() {
                 data-testid="dashboard-profit-summary"
               >
                 <Row gutter={[16, 16]}>
-                  <Col span={6}>
+                  <Col xs={24} sm={12} lg={6}>
                     <Statistic title="销售额" value={formatYuan(profitStats.salesCents)} />
                   </Col>
-                  <Col span={6}>
+                  <Col xs={24} sm={12} lg={6}>
                     <Statistic title="采购成本" value={formatYuan(profitStats.purchaseCents)} />
                   </Col>
-                  <Col span={6}>
+                  <Col xs={24} sm={12} lg={6}>
                     <Statistic title="生产成本" value={formatYuan(profitStats.productionCents)} />
                   </Col>
-                  <Col span={6}>
+                  <Col xs={24} sm={12} lg={6}>
                     <Statistic
                       title="订单毛利"
                       value={formatYuan(profitStats.grossProfitCents)}

@@ -5,6 +5,14 @@ import type { AuthUser, LoginInput, MeResponse } from './types';
 
 const AUTH_KEY = ['auth', 'me'] as const;
 
+/** Drop on-site retry drafts so the next identity cannot inherit them. */
+function clearSessionDrafts() {
+  for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+    const key = sessionStorage.key(index);
+    if (key?.startsWith('factory:')) sessionStorage.removeItem(key);
+  }
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
@@ -33,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onSuccess: (data) => {
       // Never let the next identity inherit the previous one's cached lists,
       // drafts or task results.
+      clearSessionDrafts();
       queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'auth' });
       queryClient.setQueryData(AUTH_KEY, data);
     },
@@ -43,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onSuccess: () => {
       // Clearing every query is intentional: signing out must drop cached
       // business data even if the next person uses the same browser.
+      clearSessionDrafts();
       queryClient.removeQueries();
       queryClient.setQueryData(AUTH_KEY, null);
     },

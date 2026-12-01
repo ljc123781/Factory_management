@@ -1,0 +1,50 @@
+{
+  "startedAt": "2026-12-01T13:54:18.857Z",
+  "api": "http://127.0.0.1:3000/api/v1",
+  "web": "http://127.0.0.1:4173",
+  "checks": {
+    "orderReadyForPacking": true,
+    "packingModalOpen": true,
+    "packingDraftPersisted": true,
+    "packingDraftRestoredAfterReload": true,
+    "logoutClearsDrafts": true,
+    "switchedUserHasNoDrafts": true,
+    "shippingModalOpen": true,
+    "shippingDraftPersisted": true,
+    "shippingDraftRestoredAfterReload": true,
+    "logoutClearsShippingDrafts": true
+  },
+  "details": {
+    "orderReadyForPacking": {
+      "id": "97ca7def-bd7e-43b5-a7bc-43ca07fc9e31",
+      "orderNo": "ORD-20261201-0002"
+    },
+    "packingDraftPersisted": {
+      "key": "4fc733cd-2703-429f-80f9-b7169da3e794",
+      "quantity": 50,
+      "remark": "A31 包装草稿：等待供应商确认标签"
+    },
+    "packingDraftRestoredAfterReload": {
+      "quantity": "50",
+      "remark": "A31 包装草稿：等待供应商确认标签"
+    },
+    "logoutClearsDrafts": [],
+    "switchedUserHasNoDrafts": [],
+    "shippingDraftPersisted": {
+      "key": "d385db7f-b21a-4e30-a173-f9e281a5e3d1",
+      "quantity": 40,
+      "remark": "A31 发货草稿：分批发运"
+    },
+    "shippingDraftRestoredAfterReload": {
+      "quantity": "40",
+      "remark": "A31 发货草稿：分批发运"
+    },
+    "logoutClearsShippingDrafts": []
+  },
+  "order": {
+    "id": "97ca7def-bd7e-43b5-a7bc-43ca07fc9e31",
+    "orderNo": "ORD-20261201-0002"
+  },
+  "finishedAt": "2026-12-01T13:54:28.459Z",
+  "status": "PASS"
+}

@@ -50,6 +50,7 @@ export default function AdminLayout() {
       </Sider>
       <Layout>
         <Header
+          className="admin-header"
           style={{
             background: '#fff',
             display: 'flex',
@@ -60,16 +61,20 @@ export default function AdminLayout() {
             height: 64,
           }}
         >
-          <Typography.Text strong>管理后台</Typography.Text>
-          <Space size="middle">
-            <div style={{ textAlign: 'right', lineHeight: 1.3 }}>
+          <Typography.Text strong className="admin-header-title">
+            管理后台
+          </Typography.Text>
+          <Space size="middle" className="admin-header-user">
+            <div className="admin-user-meta" style={{ textAlign: 'right', lineHeight: 1.3 }}>
               <div>{user.name}</div>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {ROLE_LABELS[user.role]}
                 {user.department ? ` · ${user.department.name}` : ''}
               </Typography.Text>
             </div>
-            <Tag color="blue">{user.email}</Tag>
+            <Tag color="blue" className="admin-user-email">
+              {user.email}
+            </Tag>
             <Button icon={<LogoutOutlined />} onClick={handleLogout} loading={loggingOut}>
               退出
             </Button>

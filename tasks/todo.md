@@ -44,6 +44,7 @@
 | T34 | 干净环境与浏览器闭环 | R26 | 已完成 |
 | T35 | 文档定稿与功能状态表 | R27 | 已完成 |
 | T36 | 演示彩排与提交 | R27 | 已完成 |
+| M | M 验收补强（R24/A19/A20/响应式） | R24/R25/R27 | 已完成 |
 
 ## T36：演示彩排与提交（已完成）
 
@@ -57,6 +58,17 @@
 - [x] `SUBMISSION.md`：范围、启动、验证、证据、限制、依赖许可、AI 使用
 - [x] `tests/reports/T36-rehearsal.md`；README/feature-status R27 更新
 - [x] 全量回归、verify、最终提交与源码包
+
+## M 验收补强（已完成）
+
+- [x] R24：包装/发货保存 `{key,quantity,remark}` 草稿，刷新恢复；登录/退出清空 `factory:*`，换人不继承
+- [x] A31 浏览器证据 10/10：包装 50 件、发货 40 件草稿恢复、登出清空、换物流登录仍为空
+- [x] A19：`runIdempotent` 重放前比较 `actorId`，跨管理员同键返回 409，库存/流水不变
+- [x] A20：reliability 补 20 轮 `+1` 10→12；A32 补事务外失败审计断言
+- [x] 响应式 1440×900、1024×768、390×844：页头、利润汇总、表格滚动修复；6/6 通过
+- [x] README/operations 补干净安装、Node ≥22、回退与迁移风险；install-db 缺 zip 给下载地址
+- [x] feature-status v3.8、追溯表、PRD、SUBMISSION 同步为 25 条 M 已实现、239 项测试
+- [x] `tests/reports/M-acceptance-fixes.md`；全量 239 项、verify、tag `m-final`、源码包
 
 ## T35：文档定稿与功能状态表（已完成）
 

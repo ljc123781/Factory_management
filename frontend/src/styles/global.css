@@ -16,12 +16,55 @@ body {
 }
 
 /* Tablet pages must stay usable at 390x844 and 1024x768. */
+@media (max-width: 991px) {
+  .admin-header {
+    padding-left: 52px !important;
+  }
+
+  .admin-header-title {
+    display: none;
+  }
+
+  .ant-layout-sider-zero-width-trigger {
+    top: 0 !important;
+    left: 0 !important;
+    right: auto !important;
+    width: 44px;
+    height: 64px;
+    border-radius: 0;
+    z-index: 1100;
+  }
+}
+
 @media (max-width: 640px) {
   .ant-table {
     font-size: 12px;
   }
   .ant-card-body {
     padding: 12px;
+  }
+  .admin-header {
+    padding-inline: 8px 8px !important;
+    padding-left: 52px !important;
+  }
+  .admin-header-user {
+    gap: 8px !important;
+  }
+  .admin-user-meta,
+  .admin-user-email {
+    display: none;
+  }
+  .ant-descriptions-item-label {
+    white-space: nowrap;
+  }
+  .ant-descriptions-item-content {
+    word-break: break-word;
+  }
+  .ant-table-content {
+    overflow-x: auto;
+  }
+  .ant-table table {
+    min-width: 680px;
   }
 }
 

@@ -130,6 +130,29 @@ describe('T24 inventory', () => {
     expect((await prisma.partInventory.findUniqueOrThrow({ where: { partId } })).quantity).toBe(10);
   });
 
+  it('does not replay a key claimed by another administrator', async () => {
+    const admin = await prisma.adminUser.findUniqueOrThrow({ where: { email: 'admin@factory.local' } });
+    const otherAdmin = await prisma.adminUser.create({
+      data: {
+        email: 'second-admin@factory.local',
+        name: '第二管理员',
+        role: 'ADMIN',
+        passwordHash: admin.passwordHash,
+      },
+    });
+    const otherCookie = `${SESSION_COOKIE_NAME}=${(await createSession(otherAdmin.id)).token}`;
+
+    const first = await adjustPart(10, 'inv-actor-key');
+    expect(first.status).toBe(200);
+    expect(((await first.json()) as any).data.after).toBe(10);
+
+    const replay = await adjustPart(10, 'inv-actor-key', '盘点调整', otherCookie);
+    expect(replay.status).toBe(409);
+    expect(((await replay.json()) as any).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect((await prisma.partInventory.findUniqueOrThrow({ where: { partId } })).quantity).toBe(10);
+    expect(await prisma.inventoryLog.count()).toBe(1);
+  });
+
   it('allows only one of two concurrent decrements to pass the non-negative gate', async () => {
     expect((await adjustPart(10, 'inv-conc-seed')).status).toBe(200);
     const [left, right] = await Promise.all([adjustPart(-7, 'inv-conc-a'), adjustPart(-7, 'inv-conc-b')]);
