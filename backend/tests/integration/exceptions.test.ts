@@ -3,6 +3,19 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import {
+  readJson,
+  type ApiErrorBody,
+  type DataBody,
+  type PageBody,
+} from './http.js';
+import type {
+  ExceptionOptionDto,
+  ExceptionReportDto,
+  OrderDto,
+  ProductionTaskDto,
+  PurchaseOrderDto,
+} from './contracts.js';
 
 let server: TestServer;
 let adminCookie: string;
@@ -87,7 +100,7 @@ async function createOrder(quantity = 100) {
     }),
   });
   expect(response.status).toBe(201);
-  return (await response.json() as any).data;
+  return (await readJson<DataBody<OrderDto>>(response)).data;
 }
 
 async function createReadyOrder(quantity = 100) {
@@ -99,7 +112,7 @@ async function createReadyOrder(quantity = 100) {
       supplierId,
       items: [
         {
-          orderItemId: order.items[0].id,
+          orderItemId: order.items[0]!.id,
           partId: purchasePartId,
           quantity,
           unitPriceCents: 252,
@@ -108,9 +121,9 @@ async function createReadyOrder(quantity = 100) {
     }),
   });
   expect(purchaseResponse.status).toBe(201);
-  const purchase = (await purchaseResponse.json() as any).data;
+  const purchase = (await readJson<DataBody<PurchaseOrderDto>>(purchaseResponse)).data;
   const arrivalResponse = await api(
-    `/purchase-items/${purchase.items[0].id}/arrivals`,
+    `/purchase-items/${purchase.items[0]!.id}/arrivals`,
     {
       method: 'POST',
       headers: { 'idempotency-key': `exc-ready-${Date.now()}-${fixtureSequence}` },
@@ -119,7 +132,7 @@ async function createReadyOrder(quantity = 100) {
     logisticsCookie,
   );
   expect(arrivalResponse.status).toBe(201);
-  return { order, orderItemId: order.items[0].id as string };
+  return { order, orderItemId: order.items[0]!.id };
 }
 
 async function createTask(departmentId = prodADepartmentId, processName = '车削') {
@@ -136,7 +149,7 @@ async function createTask(departmentId = prodADepartmentId, processName = '车�
     }),
   });
   expect(response.status).toBe(201);
-  return { order, task: (await response.json() as any).data };
+  return { order, task: (await readJson<DataBody<ProductionTaskDto>>(response)).data };
 }
 
 function report(body: Record<string, unknown>, cookie = proACookie) {
@@ -156,7 +169,7 @@ describe('exception reporting', () => {
     });
 
     expect(response.status).toBe(201);
-    const created = (await response.json() as any).data;
+    const created = (await readJson<DataBody<ExceptionReportDto>>(response)).data;
     expect(created).toMatchObject({
       orderId: order.id,
       orderNo: order.orderNo,
@@ -179,13 +192,13 @@ describe('exception reporting', () => {
 
     const ownList = await api('/tablet/exceptions', {}, proACookie);
     expect(ownList.status).toBe(200);
-    const own = (await ownList.json() as any);
+    const own = await readJson<PageBody<ExceptionReportDto>>(ownList);
     expect(own.meta.total).toBe(1);
-    expect(own.data[0].id).toBe(created.id);
+    expect(own.data[0]!.id).toBe(created.id);
 
     const adminList = await api('/tablet/exceptions');
     expect(adminList.status).toBe(200);
-    expect(((await adminList.json() as any).data).map((row: any) => row.id)).toContain(created.id);
+    expect((await readJson<PageBody<ExceptionReportDto>>(adminList)).data.map((row) => row.id)).toContain(created.id);
 
     const audits = await prisma.auditLog.findMany({
       where: { action: 'exception.report', resourceId: created.id },
@@ -205,7 +218,7 @@ describe('exception reporting', () => {
 
     const detail = await api(`/tablet/exceptions/${created.id}`);
     expect(detail.status).toBe(200);
-    expect((await detail.json() as any).data.id).toBe(created.id);
+    expect((await readJson<DataBody<ExceptionReportDto>>(detail)).data.id).toBe(created.id);
   });
 
   it('rejects cross-department task links, mismatched orders and non-production task links', async () => {
@@ -218,7 +231,7 @@ describe('exception reporting', () => {
       description: '跨部门尝试上报',
     });
     expect(cross.status).toBe(403);
-    expect((await cross.json() as any).error.code).toBe('EXCEPTION_TASK_FORBIDDEN');
+    expect((await readJson<ApiErrorBody>(cross)).error.code).toBe('EXCEPTION_TASK_FORBIDDEN');
 
     const mismatch = await report({
       orderId: taskA.order.id,
@@ -226,7 +239,7 @@ describe('exception reporting', () => {
       description: '任务与订单不匹配',
     });
     expect(mismatch.status).toBe(400);
-    expect((await mismatch.json() as any).error.code).toBe('EXCEPTION_TASK_ORDER_MISMATCH');
+    expect((await readJson<ApiErrorBody>(mismatch)).error.code).toBe('EXCEPTION_TASK_ORDER_MISMATCH');
 
     const nonProduction = await report(
       {
@@ -237,7 +250,7 @@ describe('exception reporting', () => {
       logisticsCookie,
     );
     expect(nonProduction.status).toBe(403);
-    expect((await nonProduction.json() as any).error.code).toBe('EXCEPTION_TASK_FORBIDDEN');
+    expect((await readJson<ApiErrorBody>(nonProduction)).error.code).toBe('EXCEPTION_TASK_FORBIDDEN');
 
     expect(await prisma.exceptionReport.count()).toBe(0);
   });
@@ -251,7 +264,7 @@ describe('exception reporting', () => {
       description: '  短  ',
     });
     expect(short.status).toBe(400);
-    expect((await short.json() as any).error.code).toBe('VALIDATION_ERROR');
+    expect((await readJson<ApiErrorBody>(short)).error.code).toBe('VALIDATION_ERROR');
 
     const missingOrder = await report({
       orderId: '00000000-0000-4000-8000-000000000000',
@@ -271,22 +284,22 @@ describe('exception reporting', () => {
 
   it('isolates site reports by reporter while admin can read all', async () => {
     const { order, task } = await createTask();
-    const created = (await (await report({
+    const created = (await readJson<DataBody<ExceptionReportDto>>(await report({
       orderId: order.id,
       productionOrderId: task.id,
       description: '一部设备异响',
-    })).json() as any).data;
+    }))).data;
 
     const proBList = await api('/tablet/exceptions', {}, proBCookie);
     expect(proBList.status).toBe(200);
-    expect((await proBList.json() as any).meta.total).toBe(0);
+    expect((await readJson<PageBody<ExceptionReportDto>>(proBList)).meta.total).toBe(0);
 
     const proBDetail = await api(`/tablet/exceptions/${created.id}`, {}, proBCookie);
     expect(proBDetail.status).toBe(404);
 
     const adminDetail = await api(`/tablet/exceptions/${created.id}`);
     expect(adminDetail.status).toBe(200);
-    expect((await adminDetail.json() as any).data.reporter.email).toBe('pro-a@factory.local');
+    expect((await readJson<DataBody<ExceptionReportDto>>(adminDetail)).data.reporter.email).toBe('pro-a@factory.local');
   });
 
   it('lets other site roles report order-level and rejects admin/anonymous writes', async () => {
@@ -297,7 +310,7 @@ describe('exception reporting', () => {
       logisticsCookie,
     );
     expect(logistics.status).toBe(201);
-    const logisticsRow = (await logistics.json() as any).data;
+    const logisticsRow = (await readJson<DataBody<ExceptionReportDto>>(logistics)).data;
     expect(logisticsRow.productionOrderId).toBeNull();
     expect(logisticsRow.productionTask).toBeNull();
     expect(logisticsRow.reporter.role).toBe('LOGISTICS');
@@ -317,7 +330,7 @@ describe('exception reporting', () => {
 
     const qcList = await api('/tablet/exceptions', {}, qcCookie);
     expect(qcList.status).toBe(200);
-    expect((await qcList.json() as any).meta.total).toBe(0);
+    expect((await readJson<PageBody<ExceptionReportDto>>(qcList)).meta.total).toBe(0);
   });
 
   it('offers only own-department tasks to production and hides task links from other roles', async () => {
@@ -326,10 +339,10 @@ describe('exception reporting', () => {
 
     const proAOptions = await api('/tablet/exceptions/options', {}, proACookie);
     expect(proAOptions.status).toBe(200);
-    const proA = (await proAOptions.json() as any).data;
+    const proA = (await readJson<DataBody<ExceptionOptionDto[]>>(proAOptions)).data;
     expect(proA).toHaveLength(1);
-    expect(proA[0].id).toBe(taskA.order.id);
-    expect(proA[0].productionTask).toMatchObject({
+    expect(proA[0]!.id).toBe(taskA.order.id);
+    expect(proA[0]!.productionTask).toMatchObject({
       id: taskA.task.id,
       processName: '车削',
       departmentName: '生产一部',
@@ -337,13 +350,13 @@ describe('exception reporting', () => {
 
     const logisticsOptions = await api('/tablet/exceptions/options', {}, logisticsCookie);
     expect(logisticsOptions.status).toBe(200);
-    const logistics = (await logisticsOptions.json() as any).data;
+    const logistics = (await readJson<DataBody<ExceptionOptionDto[]>>(logisticsOptions)).data;
     expect(logistics).toHaveLength(2);
-    expect(logistics.every((row: any) => row.productionTask === null)).toBe(true);
+    expect(logistics.every((row) => row.productionTask === null)).toBe(true);
 
     const proBOptions = await api('/tablet/exceptions/options', {}, proBCookie);
-    const proB = (await proBOptions.json() as any).data;
+    const proB = (await readJson<DataBody<ExceptionOptionDto[]>>(proBOptions)).data;
     expect(proB).toHaveLength(1);
-    expect(proB[0].productionTask.departmentName).toBe('生产二部');
+    expect(proB[0]!.productionTask!.departmentName).toBe('生产二部');
   });
 });

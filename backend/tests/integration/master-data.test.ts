@@ -3,6 +3,15 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody, type DataBody } from './http.js';
+import type {
+  CustomerDto,
+  DepartmentDto,
+  EmployeeDto,
+  MasterDataListBody,
+  PartDto,
+  SupplierDto,
+} from './contracts.js';
 
 let server: TestServer;
 let adminCookie: string;
@@ -47,7 +56,7 @@ async function createCustomer(overrides: Record<string, unknown> = {}) {
     body: JSON.stringify({ code: 'C-001', name: '华东机械', contactName: '王经理', phone: '13800000001', ...overrides }),
   });
   expect(response.status).toBe(201);
-  return (await response.json() as any).data as { id: string; code: string; name: string; active: boolean };
+  return (await readJson<DataBody<CustomerDto>>(response)).data;
 }
 
 describe('master data authorization', () => {
@@ -59,7 +68,7 @@ describe('master data authorization', () => {
   it('rejects non-admin roles with 403 even for reads', async () => {
     const response = await api('/customers', {}, qcCookie);
     expect(response.status).toBe(403);
-    expect((await response.json() as any).error.code).toBe('FORBIDDEN');
+    expect((await readJson<ApiErrorBody>(response)).error.code).toBe('FORBIDDEN');
   });
 });
 
@@ -82,14 +91,14 @@ describe('customers', () => {
       body: JSON.stringify({ code: 'C-001', name: '另一个客户' }),
     });
     expect(duplicateCode.status).toBe(409);
-    expect((await duplicateCode.json() as any).error.code).toBe('DUPLICATE_CUSTOMER_CODE');
+    expect((await readJson<ApiErrorBody>(duplicateCode)).error.code).toBe('DUPLICATE_CUSTOMER_CODE');
 
     const duplicateName = await api('/customers', {
       method: 'POST',
       body: JSON.stringify({ code: 'C-002', name: '华东机械' }),
     });
     expect(duplicateName.status).toBe(409);
-    expect((await duplicateName.json() as any).error.code).toBe('DUPLICATE_CUSTOMER_NAME');
+    expect((await readJson<ApiErrorBody>(duplicateName)).error.code).toBe('DUPLICATE_CUSTOMER_NAME');
   });
 
   it('lists with search and stable pagination', async () => {
@@ -98,12 +107,16 @@ describe('customers', () => {
     await createCustomer({ code: 'C-003', name: '华东电子' });
 
     const search = await api('/customers?search=华东');
-    const searchBody = await search.json() as any;
+    const searchBody = await readJson<MasterDataListBody<CustomerDto>>(search);
     expect(searchBody.data).toHaveLength(2);
     expect(searchBody.pagination).toMatchObject({ page: 1, pageSize: 20, total: 2, totalPages: 1 });
 
-    const page1 = await (await api('/customers?page=1&pageSize=2')).json() as any;
-    const page2 = await (await api('/customers?page=2&pageSize=2')).json() as any;
+    const page1 = await readJson<MasterDataListBody<CustomerDto>>(
+      await api('/customers?page=1&pageSize=2'),
+    );
+    const page2 = await readJson<MasterDataListBody<CustomerDto>>(
+      await api('/customers?page=2&pageSize=2'),
+    );
     expect(page1.data).toHaveLength(2);
     expect(page2.data).toHaveLength(1);
     expect(page1.pagination.total).toBe(3);
@@ -118,7 +131,7 @@ describe('customers', () => {
       body: JSON.stringify({ name: '华东机械集团' }),
     });
     expect(response.status).toBe(200);
-    expect((await response.json() as any).data.name).toBe('华东机械集团');
+    expect((await readJson<DataBody<CustomerDto>>(response)).data.name).toBe('华东机械集团');
 
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'customer.update', resourceId: customer.id } });
     expect((audit.before as { name: string }).name).toBe('华东机械');
@@ -130,14 +143,16 @@ describe('customers', () => {
 
     const deactivate = await api(`/customers/${customer.id}`, { method: 'DELETE' });
     expect(deactivate.status).toBe(200);
-    const body = await deactivate.json() as any;
+    const body = await readJson<DataBody<CustomerDto>>(deactivate);
     expect(body.data).toMatchObject({ active: false });
     expect(body.data.deletedAt).not.toBeNull();
     expect(await prisma.customer.count({ where: { id: customer.id } })).toBe(1);
 
-    const defaultList = await (await api('/customers')).json() as any;
+    const defaultList = await readJson<MasterDataListBody<CustomerDto>>(await api('/customers'));
     expect(defaultList.data).toHaveLength(0);
-    const all = await (await api('/customers?includeInactive=true')).json() as any;
+    const all = await readJson<MasterDataListBody<CustomerDto>>(
+      await api('/customers?includeInactive=true'),
+    );
     expect(all.data).toHaveLength(1);
 
     // DELETE is idempotent: repeating it returns the same inactive row rather than 404.
@@ -154,7 +169,7 @@ describe('customers', () => {
       body: JSON.stringify({ name: '新名字' }),
     });
     expect(response.status).toBe(409);
-    expect((await response.json() as any).error.code).toBe('MASTER_DATA_INACTIVE');
+    expect((await readJson<ApiErrorBody>(response)).error.code).toBe('MASTER_DATA_INACTIVE');
   });
 
   it('validates input and pagination bounds', async () => {
@@ -163,7 +178,7 @@ describe('customers', () => {
       body: JSON.stringify({ code: 'C-010', name: '   ' }),
     });
     expect(emptyName.status).toBe(400);
-    expect((await emptyName.json() as any).error.code).toBe('VALIDATION_ERROR');
+    expect((await readJson<ApiErrorBody>(emptyName)).error.code).toBe('VALIDATION_ERROR');
 
     const badCode = await api('/customers', {
       method: 'POST',
@@ -183,7 +198,7 @@ describe('suppliers', () => {
       body: JSON.stringify({ code: 'S-001', name: '恒信五金', contactName: '李工', phone: '13900000002' }),
     });
     expect(create.status).toBe(201);
-    const supplier = (await create.json() as any).data;
+    const supplier = (await readJson<DataBody<SupplierDto>>(create)).data;
     expect(supplier.active).toBe(true);
 
     const duplicate = await api('/suppliers', {
@@ -191,11 +206,11 @@ describe('suppliers', () => {
       body: JSON.stringify({ code: 'S-001', name: '其他五金' }),
     });
     expect(duplicate.status).toBe(409);
-    expect((await duplicate.json() as any).error.code).toBe('DUPLICATE_SUPPLIER_CODE');
+    expect((await readJson<ApiErrorBody>(duplicate)).error.code).toBe('DUPLICATE_SUPPLIER_CODE');
 
     const deactivate = await api(`/suppliers/${supplier.id}`, { method: 'DELETE' });
     expect(deactivate.status).toBe(200);
-    expect((await (await api('/suppliers')).json() as any).data).toHaveLength(0);
+    expect((await readJson<MasterDataListBody<SupplierDto>>(await api('/suppliers'))).data).toHaveLength(0);
   });
 });
 
@@ -212,7 +227,7 @@ describe('parts', () => {
       body: JSON.stringify({ code: 'P-002', name: '螺栓', spec: 'M8x30' }),
     });
     expect(duplicate.status).toBe(409);
-    expect((await duplicate.json() as any).error.code).toBe('DUPLICATE_PART_NAME_SPEC');
+    expect((await readJson<ApiErrorBody>(duplicate)).error.code).toBe('DUPLICATE_PART_NAME_SPEC');
 
     const differentSpec = await api('/parts', {
       method: 'POST',
@@ -220,9 +235,9 @@ describe('parts', () => {
     });
     expect(differentSpec.status).toBe(201);
 
-    const search = await (await api('/parts?search=M10')).json() as any;
+    const search = await readJson<MasterDataListBody<PartDto>>(await api('/parts?search=M10'));
     expect(search.data).toHaveLength(1);
-    expect(search.data[0].code).toBe('P-003');
+    expect(search.data[0]!.code).toBe('P-003');
   });
 
   it('deactivates a part and excludes it from future selection by default', async () => {
@@ -230,13 +245,15 @@ describe('parts', () => {
       method: 'POST',
       body: JSON.stringify({ code: 'P-010', name: '垫片', spec: 'φ10' }),
     });
-    const part = (await create.json() as any).data;
+    const part = (await readJson<DataBody<PartDto>>(create)).data;
 
     await api(`/parts/${part.id}`, { method: 'DELETE' });
-    expect((await (await api('/parts')).json() as any).data).toHaveLength(0);
-    const all = await (await api('/parts?includeInactive=true')).json() as any;
+    expect((await readJson<MasterDataListBody<PartDto>>(await api('/parts'))).data).toHaveLength(0);
+    const all = await readJson<MasterDataListBody<PartDto>>(
+      await api('/parts?includeInactive=true'),
+    );
     expect(all.data).toHaveLength(1);
-    expect(all.data[0].active).toBe(false);
+    expect(all.data[0]!.active).toBe(false);
   });
 });
 
@@ -253,14 +270,14 @@ describe('departments', () => {
       body: JSON.stringify({ code: 'PROD-C', name: '另一个名字', category: 'PRODUCTION' }),
     });
     expect(duplicate.status).toBe(409);
-    expect((await duplicate.json() as any).error.code).toBe('DUPLICATE_DEPARTMENT_CODE');
+    expect((await readJson<ApiErrorBody>(duplicate)).error.code).toBe('DUPLICATE_DEPARTMENT_CODE');
   });
 
   it('refuses to deactivate a department that still has employees or accounts', async () => {
     const department = await prisma.department.findUniqueOrThrow({ where: { code: 'PROD-A' } });
     const response = await api(`/departments/${department.id}`, { method: 'DELETE' });
     expect(response.status).toBe(409);
-    const body = await response.json() as any;
+    const body = await readJson<ApiErrorBody>(response);
     expect(body.error.code).toBe('DEPARTMENT_IN_USE');
     expect(body.error.details).toMatchObject({ employees: 2, users: 1 });
   });
@@ -270,18 +287,18 @@ describe('departments', () => {
       method: 'POST',
       body: JSON.stringify({ code: 'TEMP', name: '临时部门', category: 'PACKAGING' }),
     });
-    const department = (await create.json() as any).data;
+    const department = (await readJson<DataBody<DepartmentDto>>(create)).data;
 
     const deactivate = await api(`/departments/${department.id}`, { method: 'DELETE' });
     expect(deactivate.status).toBe(200);
-    expect((await deactivate.json() as any).data.active).toBe(false);
+    expect((await readJson<DataBody<DepartmentDto>>(deactivate)).data.active).toBe(false);
 
     const employee = await api('/employees', {
       method: 'POST',
       body: JSON.stringify({ employeeNo: 'EMP-T-001', name: '测试员工', departmentId: department.id }),
     });
     expect(employee.status).toBe(400);
-    expect((await employee.json() as any).error.code).toBe('INVALID_DEPARTMENT');
+    expect((await readJson<ApiErrorBody>(employee)).error.code).toBe('INVALID_DEPARTMENT');
   });
 });
 
@@ -297,7 +314,7 @@ describe('employees', () => {
       }),
     });
     expect(response.status).toBe(201);
-    const employee = (await response.json() as any).data;
+    const employee = (await readJson<DataBody<EmployeeDto>>(response)).data;
     expect(employee.department).toMatchObject({ code: 'PROD-A', category: 'PRODUCTION' });
   });
 
@@ -307,22 +324,28 @@ describe('employees', () => {
       body: JSON.stringify({ employeeNo: 'EMP-PA-001', name: '重复工号', departmentId: proADepartmentId }),
     });
     expect(response.status).toBe(409);
-    expect((await response.json() as any).error.code).toBe('DUPLICATE_EMPLOYEE_NO');
+    expect((await readJson<ApiErrorBody>(response)).error.code).toBe('DUPLICATE_EMPLOYEE_NO');
   });
 
   it('filters by department and deactivates without deleting the row', async () => {
-    const list = await (await api(`/employees?departmentId=${proADepartmentId}`)).json() as any;
+    const list = await readJson<MasterDataListBody<EmployeeDto>>(
+      await api(`/employees?departmentId=${proADepartmentId}`),
+    );
     expect(list.data).toHaveLength(2);
-    expect(list.data.every((row: { departmentId: string }) => row.departmentId === proADepartmentId)).toBe(true);
+    expect(list.data.every((row) => row.departmentId === proADepartmentId)).toBe(true);
 
-    const employee = list.data[0] as { id: string };
+    const employee = list.data[0]!;
     const deactivate = await api(`/employees/${employee.id}`, { method: 'DELETE' });
     expect(deactivate.status).toBe(200);
-    expect((await deactivate.json() as any).data.active).toBe(false);
+    expect((await readJson<DataBody<EmployeeDto>>(deactivate)).data.active).toBe(false);
 
-    const after = await (await api(`/employees?departmentId=${proADepartmentId}`)).json() as any;
+    const after = await readJson<MasterDataListBody<EmployeeDto>>(
+      await api(`/employees?departmentId=${proADepartmentId}`),
+    );
     expect(after.data).toHaveLength(1);
-    const all = await (await api(`/employees?departmentId=${proADepartmentId}&includeInactive=true`)).json() as any;
+    const all = await readJson<MasterDataListBody<EmployeeDto>>(
+      await api(`/employees?departmentId=${proADepartmentId}&includeInactive=true`),
+    );
     expect(all.data).toHaveLength(2);
     expect(await prisma.employee.count({ where: { id: employee.id } })).toBe(1);
   });

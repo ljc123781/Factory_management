@@ -3,6 +3,29 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody, type DataBody } from './http.js';
+import type {
+  InspectionDto,
+  OrderDto,
+  OrderStatusDto,
+  PackingRecordDto,
+  PackingSummaryDto,
+  ProductionTaskDto,
+  PurchaseOrderDto,
+} from './contracts.js';
+
+interface PackingLimitErrorBody {
+  error: {
+    code: string;
+    message: string;
+    details: {
+      passedQuantity: number;
+      packedQuantity: number;
+      remainingQuantity: number;
+      requested: number;
+    };
+  };
+}
 
 let server: TestServer;
 let adminCookie: string;
@@ -87,7 +110,7 @@ async function createOrder(quantity = 100) {
     }),
   });
   expect(response.status).toBe(201);
-  return (await response.json() as any).data;
+  return (await readJson<DataBody<OrderDto>>(response)).data;
 }
 
 async function createReadyOrder(quantity = 100) {
@@ -97,14 +120,14 @@ async function createReadyOrder(quantity = 100) {
     body: JSON.stringify({
       supplierId,
       items: [
-        { orderItemId: order.items[0].id, partId: purchasePartId, quantity, unitPriceCents: 252 },
+        { orderItemId: order.items[0]!.id, partId: purchasePartId, quantity, unitPriceCents: 252 },
       ],
     }),
   });
   expect(purchaseResponse.status).toBe(201);
-  const purchase = (await purchaseResponse.json() as any).data;
+  const purchase = (await readJson<DataBody<PurchaseOrderDto>>(purchaseResponse)).data;
   const arrivalResponse = await api(
-    `/purchase-items/${purchase.items[0].id}/arrivals`,
+    `/purchase-items/${purchase.items[0]!.id}/arrivals`,
     {
       method: 'POST',
       headers: { 'idempotency-key': `pack-ready-${Date.now()}-${fixtureSequence}` },
@@ -113,7 +136,7 @@ async function createReadyOrder(quantity = 100) {
     logisticsCookie,
   );
   expect(arrivalResponse.status).toBe(201);
-  return { order, orderItemId: order.items[0].id as string };
+  return { order, orderItemId: order.items[0]!.id };
 }
 
 async function completedProduction() {
@@ -130,7 +153,7 @@ async function completedProduction() {
     }),
   });
   expect(taskResponse.status).toBe(201);
-  const task = (await taskResponse.json() as any).data;
+  const task = (await readJson<DataBody<ProductionTaskDto>>(taskResponse)).data;
   const feedback = await api(
     `/production-orders/${task.id}/feedbacks`,
     {
@@ -146,7 +169,7 @@ async function completedProduction() {
     body: JSON.stringify({ productionOrderId: task.id, quantity: 100 }),
   });
   expect(inspectionResponse.status).toBe(201);
-  const inspection = (await inspectionResponse.json() as any).data;
+  const inspection = (await readJson<DataBody<InspectionDto>>(inspectionResponse)).data;
   const recorded = await api(
     `/inspections/${inspection.id}/results`,
     {
@@ -218,7 +241,7 @@ describe('packing', () => {
 
     const early = await dispatchPacking(order.id);
     expect(early.status).toBe(409);
-    expect((await early.json() as any).error.code).toBe('ORDER_NOT_PACKABLE');
+    expect((await readJson<ApiErrorBody>(early)).error.code).toBe('ORDER_NOT_PACKABLE');
 
     const decision = await api(`/inspections/${inspection.id}/decision`, {
       method: 'POST',
@@ -228,12 +251,12 @@ describe('packing', () => {
 
     const dispatched = await dispatchPacking(order.id);
     expect(dispatched.status).toBe(200);
-    const body = (await dispatched.json() as any).data;
+    const body = (await readJson<DataBody<OrderStatusDto>>(dispatched)).data;
     expect(body.status).toBe('PACKING');
 
     const again = await dispatchPacking(order.id);
     expect(again.status).toBe(409);
-    expect((await again.json() as any).error.code).toBe('PACKING_ALREADY_DISPATCHED');
+    expect((await readJson<ApiErrorBody>(again)).error.code).toBe('PACKING_ALREADY_DISPATCHED');
 
     const audits = await prisma.auditLog.count({
       where: { action: 'packing.dispatch', resourceId: order.id },
@@ -245,7 +268,7 @@ describe('packing', () => {
     const { order } = await passedInspection();
     const response = await pack(order.id, 10);
     expect(response.status).toBe(409);
-    expect((await response.json() as any).error.code).toBe('PACKING_NOT_DISPATCHED');
+    expect((await readJson<ApiErrorBody>(response)).error.code).toBe('PACKING_NOT_DISPATCHED');
   });
 
   it('packs the full released quantity, is idempotent and removes the order from the queue', async () => {
@@ -256,14 +279,14 @@ describe('packing', () => {
     const first = await pack(order.id, 100, key);
     expect(first.status).toBe(201);
     expect(first.headers.get('idempotency-replayed')).toBe('false');
-    const firstBody = (await first.json() as any).data;
+    const firstBody = (await readJson<DataBody<PackingRecordDto>>(first)).data;
     expect(firstBody.packedQuantity).toBe(100);
     expect(firstBody.remainingQuantity).toBe(0);
 
     const replay = await pack(order.id, 100, key);
     expect(replay.status).toBe(201);
     expect(replay.headers.get('idempotency-replayed')).toBe('true');
-    const replayBody = (await replay.json() as any).data;
+    const replayBody = (await readJson<DataBody<PackingRecordDto>>(replay)).data;
     expect(replayBody.id).toBe(firstBody.id);
     expect(
       await prisma.packingRecord.count({ where: { orderId: order.id } }),
@@ -271,14 +294,14 @@ describe('packing', () => {
 
     const summary = await api(`/orders/${order.id}/packing-summary`, {}, packCookie);
     expect(summary.status).toBe(200);
-    const data = (await summary.json() as any).data;
+    const data = (await readJson<DataBody<PackingSummaryDto>>(summary)).data;
     expect(data.passedQuantity).toBe(100);
     expect(data.packedQuantity).toBe(100);
     expect(data.remainingQuantity).toBe(0);
 
     const queue = await api('/tablet/packing/queue', {}, packCookie);
     expect(queue.status).toBe(200);
-    expect((await queue.json() as any).data).toEqual([]);
+    expect((await readJson<DataBody<PackingRecordDto[]>>(queue)).data).toEqual([]);
 
     const audits = await prisma.auditLog.count({ where: { action: 'packing.create' } });
     expect(audits).toBe(1);
@@ -290,7 +313,7 @@ describe('packing', () => {
 
     const over = await pack(order.id, 101);
     expect(over.status).toBe(409);
-    const error = (await over.json() as any).error;
+    const error = (await readJson<PackingLimitErrorBody>(over)).error;
     expect(error.code).toBe('PACKING_EXCEEDS_PASSED');
     expect(error.details.passedQuantity).toBe(100);
     expect(error.details.packedQuantity).toBe(0);
@@ -313,7 +336,7 @@ describe('packing', () => {
     expect((await pack(order.id, 40)).status).toBe(201);
     const extra = await pack(order.id, 1);
     expect(extra.status).toBe(409);
-    expect((await extra.json() as any).error.details.remainingQuantity).toBe(0);
+    expect((await readJson<PackingLimitErrorBody>(extra)).error.details.remainingQuantity).toBe(0);
   });
 
   it('does not let an unpassed inspection increase another order’s packable quantity', async () => {
@@ -324,13 +347,13 @@ describe('packing', () => {
     const second = await completedProduction();
     const secondDispatch = await dispatchPacking(second.order.id);
     expect(secondDispatch.status).toBe(409);
-    expect((await secondDispatch.json() as any).error.code).toBe('ORDER_NOT_PACKABLE');
+    expect((await readJson<ApiErrorBody>(secondDispatch)).error.code).toBe('ORDER_NOT_PACKABLE');
 
     const secondSummary = await api(`/orders/${second.order.id}/packing-summary`, {}, packCookie);
-    expect((await secondSummary.json() as any).data.passedQuantity).toBe(0);
+    expect((await readJson<DataBody<PackingSummaryDto>>(secondSummary)).data.passedQuantity).toBe(0);
 
     const firstSummary = await api(`/orders/${first.order.id}/packing-summary`, {}, packCookie);
-    expect((await firstSummary.json() as any).data.packedQuantity).toBe(100);
+    expect((await readJson<DataBody<PackingSummaryDto>>(firstSummary)).data.packedQuantity).toBe(100);
   });
 
   it('validates ids, quantities and permissions on the summary', async () => {
@@ -359,7 +382,7 @@ describe('packing', () => {
       prisma.packingRecord.create({
         data: {
           orderId: order.id,
-          orderItemId: order.items[0].id,
+          orderItemId: order.items[0]!.id,
           quantity: 0,
           packedById: packUserId,
         },

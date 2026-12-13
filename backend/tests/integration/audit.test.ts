@@ -3,6 +3,7 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody, type DataBody } from './http.js';
 
 let server: TestServer;
 let adminCookie: string;
@@ -48,7 +49,7 @@ describe('T32 audit trail', () => {
     });
     expect(response.status).toBe(201);
     expect(response.headers.get('x-request-id')).toBe('a30-success');
-    const customer = (await response.json() as any).data;
+    const customer = (await readJson<DataBody<{ id: string }>>(response)).data;
 
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { requestId: 'a30-success' } });
     expect(audit).toMatchObject({
@@ -74,7 +75,7 @@ describe('T32 audit trail', () => {
       }),
     });
     expect(response.status).toBe(400);
-    expect((await response.json() as any).error.code).toBe('VALIDATION_ERROR');
+    expect((await readJson<ApiErrorBody>(response)).error.code).toBe('VALIDATION_ERROR');
 
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { requestId: 'a30-failure' } });
     expect(audit).toMatchObject({
@@ -130,7 +131,7 @@ describe('T32 audit trail', () => {
       method: 'POST',
       body: JSON.stringify({ code: 'C-IMMUTABLE', name: '不可变审计' }),
     });
-    const customer = (await created.json() as any).data;
+    const customer = (await readJson<DataBody<{ id: string }>>(created)).data;
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { resourceId: customer.id } });
     const before = await prisma.auditLog.count();
 
@@ -141,7 +142,7 @@ describe('T32 audit trail', () => {
           body: JSON.stringify({ result: 'TAMPERED' }),
         }, cookie);
         expect(response.status).toBe(404);
-        expect((await response.json() as any).error.code).toBe('ROUTE_NOT_FOUND');
+        expect((await readJson<ApiErrorBody>(response)).error.code).toBe('ROUTE_NOT_FOUND');
       }
     }
 

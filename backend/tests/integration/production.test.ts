@@ -3,6 +3,14 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody, type DataBody } from './http.js';
+import type {
+  OperationSummaryDto,
+  OrderDto,
+  ProductionFeedbackDto,
+  ProductionTaskDto,
+  PurchaseOrderDto,
+} from './contracts.js';
 
 let server: TestServer;
 let adminCookie: string;
@@ -94,7 +102,7 @@ async function createOrder(quantity = 100) {
     }),
   });
   expect(response.status).toBe(201);
-  return (await response.json() as any).data;
+  return (await readJson<DataBody<OrderDto>>(response)).data;
 }
 
 async function createReadyOrder(quantity = 100) {
@@ -106,7 +114,7 @@ async function createReadyOrder(quantity = 100) {
       supplierId,
       items: [
         {
-          orderItemId: order.items[0].id,
+          orderItemId: order.items[0]!.id,
           partId: purchasePartId,
           quantity,
           unitPriceCents: 252,
@@ -115,9 +123,9 @@ async function createReadyOrder(quantity = 100) {
     }),
   });
   expect(purchaseResponse.status).toBe(201);
-  const purchase = (await purchaseResponse.json() as any).data;
+  const purchase = (await readJson<DataBody<PurchaseOrderDto>>(purchaseResponse)).data;
   const arrivalResponse = await api(
-    `/purchase-items/${purchase.items[0].id}/arrivals`,
+    `/purchase-items/${purchase.items[0]!.id}/arrivals`,
     {
       method: 'POST',
       headers: { 'idempotency-key': `ready-${Date.now()}-${fixtureSequence}` },
@@ -126,7 +134,7 @@ async function createReadyOrder(quantity = 100) {
     logisticsCookie,
   );
   expect(arrivalResponse.status).toBe(201);
-  return { order, orderItemId: order.items[0].id as string };
+  return { order, orderItemId: order.items[0]!.id };
 }
 
 function dispatchBody(orderItemId: string, overrides: Record<string, unknown> = {}) {
@@ -152,7 +160,7 @@ async function createTask(overrides: Record<string, unknown> = {}) {
   const { order, orderItemId } = await createReadyOrder();
   const response = await dispatch(order, orderItemId, overrides);
   expect(response.status).toBe(201);
-  return (await response.json() as any).data;
+  return (await readJson<DataBody<ProductionTaskDto>>(response)).data;
 }
 
 function feedback(
@@ -200,7 +208,7 @@ describe('production dispatch authorization and readiness', () => {
         supplierId,
         items: [
           {
-            orderItemId: pending.items[0].id,
+            orderItemId: pending.items[0]!.id,
             partId: purchasePartId,
             quantity: 100,
             unitPriceCents: 252,
@@ -209,9 +217,9 @@ describe('production dispatch authorization and readiness', () => {
       }),
     });
     expect(pendingPurchase.status).toBe(201);
-    const notReady = await dispatch(pending, pending.items[0].id);
+    const notReady = await dispatch(pending, pending.items[0]!.id);
     expect(notReady.status).toBe(409);
-    const body = (await notReady.json() as any).error;
+    const body = (await readJson<ApiErrorBody>(notReady)).error;
     expect(body.code).toBe('PRODUCTION_NOT_READY');
     expect(await prisma.productionOrder.count()).toBe(0);
   });
@@ -220,7 +228,7 @@ describe('production dispatch authorization and readiness', () => {
     const { order, orderItemId } = await createReadyOrder();
     const response = await dispatch(order, orderItemId);
     expect(response.status).toBe(201);
-    const task = (await response.json() as any).data;
+    const task = (await readJson<DataBody<ProductionTaskDto>>(response)).data;
 
     expect(task).toMatchObject({
       orderId: order.id,
@@ -249,16 +257,16 @@ describe('production dispatch authorization and readiness', () => {
 
     const wrongQuantity = await dispatch(order, orderItemId, { quantity: 50 });
     expect(wrongQuantity.status).toBe(400);
-    expect((await wrongQuantity.json() as any).error.code).toBe('PRODUCTION_QUANTITY_MISMATCH');
+    expect((await readJson<ApiErrorBody>(wrongQuantity)).error.code).toBe('PRODUCTION_QUANTITY_MISMATCH');
 
     const wrongDepartment = await dispatch(order, orderItemId, { departmentId: logDepartmentId });
     expect(wrongDepartment.status).toBe(400);
-    expect((await wrongDepartment.json() as any).error.code).toBe('INVALID_DEPARTMENT');
+    expect((await readJson<ApiErrorBody>(wrongDepartment)).error.code).toBe('INVALID_DEPARTMENT');
 
     const foreignPart = await prisma.part.create({ data: { code: 'PART-X', name: '外部配件', spec: 'X' } });
     const wrongSource = await dispatch(order, orderItemId, { sourcePartId: foreignPart.id });
     expect(wrongSource.status).toBe(400);
-    expect((await wrongSource.json() as any).error.code).toBe('INVALID_SOURCE_PART');
+    expect((await readJson<ApiErrorBody>(wrongSource)).error.code).toBe('INVALID_SOURCE_PART');
 
     await prisma.department.update({
       where: { id: prodADepartmentId },
@@ -266,7 +274,7 @@ describe('production dispatch authorization and readiness', () => {
     });
     const inactiveDepartment = await dispatch(order, orderItemId);
     expect(inactiveDepartment.status).toBe(400);
-    expect((await inactiveDepartment.json() as any).error.code).toBe('INVALID_DEPARTMENT');
+    expect((await readJson<ApiErrorBody>(inactiveDepartment)).error.code).toBe('INVALID_DEPARTMENT');
     await prisma.department.update({
       where: { id: prodADepartmentId },
       data: { active: true },
@@ -275,7 +283,7 @@ describe('production dispatch authorization and readiness', () => {
     expect((await dispatch(order, orderItemId)).status).toBe(201);
     const duplicate = await dispatch(order, orderItemId);
     expect(duplicate.status).toBe(409);
-    expect((await duplicate.json() as any).error.code).toBe('PRODUCTION_ALREADY_EXISTS');
+    expect((await readJson<ApiErrorBody>(duplicate)).error.code).toBe('PRODUCTION_ALREADY_EXISTS');
     expect(await prisma.productionOrder.count()).toBe(1);
   });
 });
@@ -287,39 +295,39 @@ describe('production task visibility', () => {
 
     const ownVisible = await api(`/production-orders/${visible.id}`, {}, proACookie);
     expect(ownVisible.status).toBe(200);
-    const visibleData = (await ownVisible.json() as any).data;
+    const visibleData = (await readJson<DataBody<ProductionTaskDto>>(ownVisible)).data;
     expect(visibleData.processUnitPriceCents).toBe(120);
 
     const ownHidden = await api(`/production-orders/${hidden.id}`, {}, proACookie);
     expect(ownHidden.status).toBe(200);
-    expect((await ownHidden.json() as any).data.processUnitPriceCents).toBeUndefined();
+    expect((await readJson<DataBody<ProductionTaskDto>>(ownHidden)).data.processUnitPriceCents).toBeUndefined();
 
     const foreign = await api(`/production-orders/${visible.id}`, {}, proBCookie);
     expect(foreign.status).toBe(403);
 
     const adminHidden = await api(`/production-orders/${hidden.id}`);
-    expect((await adminHidden.json() as any).data.processUnitPriceCents).toBe(120);
+    expect((await readJson<DataBody<ProductionTaskDto>>(adminHidden)).data.processUnitPriceCents).toBe(120);
 
     const myTasks = await api('/tablet/production/my-tasks', {}, proACookie);
     expect(myTasks.status).toBe(200);
-    const rows = (await myTasks.json() as any).data;
+    const rows = (await readJson<DataBody<ProductionTaskDto[]>>(myTasks)).data;
     expect(rows).toHaveLength(2);
-    const hiddenRow = rows.find((row: any) => row.id === hidden.id);
-    expect(hiddenRow.processUnitPriceCents).toBeUndefined();
+    const hiddenRow = rows.find((row) => row.id === hidden.id);
+    expect(hiddenRow?.processUnitPriceCents).toBeUndefined();
     const foreignTasks = await api('/tablet/production/my-tasks', {}, proBCookie);
-    expect((await foreignTasks.json() as any).data).toHaveLength(0);
+    expect((await readJson<DataBody<ProductionTaskDto[]>>(foreignTasks)).data).toHaveLength(0);
   });
 
   it('shows DISPATCH_PRODUCTION only after all purchases arrive', async () => {
     const { order, orderItemId } = await createReadyOrder();
     const before = await api(`/orders/${order.id}/operation-summary`);
-    const beforeSummary = (await before.json() as any).data;
+    const beforeSummary = (await readJson<DataBody<OperationSummaryDto>>(before)).data;
     expect(beforeSummary.allowedActions).toEqual(['DISPATCH_PRODUCTION']);
 
     const dispatched = await dispatch(order, orderItemId);
     expect(dispatched.status).toBe(201);
     const taskOrderSummary = await api(`/orders/${order.id}/operation-summary`);
-    const afterSummary = (await taskOrderSummary.json() as any).data;
+    const afterSummary = (await readJson<DataBody<OperationSummaryDto>>(taskOrderSummary)).data;
     expect(afterSummary.allowedActions).toEqual([]);
   });
 });
@@ -329,7 +337,7 @@ describe('production feedbacks', () => {
     const task = await createTask();
     const response = await feedback(task.id, 'feedback-full');
     expect(response.status).toBe(201);
-    const data = (await response.json() as any).data;
+    const data = (await readJson<DataBody<ProductionTaskDto>>(response)).data;
     expect(data).toMatchObject({
       id: task.id,
       completedQuantity: 100,
@@ -338,7 +346,7 @@ describe('production feedbacks', () => {
     });
 
     const reloaded = await api(`/production-orders/${task.id}`, {}, proACookie);
-    expect((await reloaded.json() as any).data).toMatchObject({
+    expect((await readJson<DataBody<ProductionTaskDto>>(reloaded)).data).toMatchObject({
       completedQuantity: 100,
       status: 'COMPLETED',
     });
@@ -346,7 +354,7 @@ describe('production feedbacks', () => {
     expect(await prisma.auditLog.count({ where: { action: 'production.feedback' } })).toBe(1);
 
     const summary = await api(`/production-orders/${task.id}/feedbacks`);
-    expect((await summary.json() as any).data).toHaveLength(1);
+    expect((await readJson<DataBody<ProductionFeedbackDto[]>>(summary)).data).toHaveLength(1);
   });
 
   it('reports partial quantities and refuses to exceed the task', async () => {
@@ -354,7 +362,7 @@ describe('production feedbacks', () => {
 
     const partial = await feedback(task.id, 'feedback-partial', { quantity: 40 });
     expect(partial.status).toBe(201);
-    expect((await partial.json() as any).data).toMatchObject({
+    expect((await readJson<DataBody<ProductionTaskDto>>(partial)).data).toMatchObject({
       completedQuantity: 40,
       remainingQuantity: 60,
       status: 'IN_PROGRESS',
@@ -362,7 +370,7 @@ describe('production feedbacks', () => {
 
     const over = await feedback(task.id, 'feedback-over', { quantity: 61 });
     expect(over.status).toBe(409);
-    const error = (await over.json() as any).error;
+    const error = (await readJson<ApiErrorBody>(over)).error;
     expect(error.code).toBe('PRODUCTION_FEEDBACK_EXCEEDS_TASK');
     expect(error.details).toMatchObject({
       taskQuantity: 100,
@@ -374,28 +382,28 @@ describe('production feedbacks', () => {
 
     const rest = await feedback(task.id, 'feedback-rest', { quantity: 60 });
     expect(rest.status).toBe(201);
-    expect((await rest.json() as any).data.status).toBe('COMPLETED');
+    expect((await readJson<DataBody<ProductionTaskDto>>(rest)).data.status).toBe('COMPLETED');
 
     const afterComplete = await feedback(task.id, 'feedback-after', { quantity: 1 });
     expect(afterComplete.status).toBe(409);
-    expect((await afterComplete.json() as any).error.code).toBe('PRODUCTION_ALREADY_COMPLETED');
+    expect((await readJson<ApiErrorBody>(afterComplete)).error.code).toBe('PRODUCTION_ALREADY_COMPLETED');
     expect(await prisma.productionFeedback.count()).toBe(2);
   });
 
   it('replays the same key and rejects key reuse with a different body', async () => {
     const task = await createTask();
     const first = await feedback(task.id, 'feedback-idem', { quantity: 100 });
-    const firstData = (await first.json() as any).data;
+    const firstData = (await readJson<DataBody<ProductionTaskDto>>(first)).data;
 
     const replay = await feedback(task.id, 'feedback-idem', { quantity: 100 });
     expect(replay.status).toBe(201);
     expect(replay.headers.get('idempotency-replayed')).toBe('true');
-    expect((await replay.json() as any).data.id).toBe(firstData.id);
+    expect((await readJson<DataBody<ProductionTaskDto>>(replay)).data.id).toBe(firstData.id);
     expect(await prisma.productionFeedback.count()).toBe(1);
 
     const reused = await feedback(task.id, 'feedback-idem', { quantity: 100, note: '不同内容' });
     expect(reused.status).toBe(409);
-    expect((await reused.json() as any).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect((await readJson<ApiErrorBody>(reused)).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
   });
 
   it('rejects another department, non-production roles and missing idempotency keys', async () => {
@@ -413,7 +421,7 @@ describe('production feedbacks', () => {
       body: JSON.stringify({ quantity: 10 }),
     }, proACookie);
     expect(missing.status).toBe(400);
-    expect((await missing.json() as any).error.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
+    expect((await readJson<ApiErrorBody>(missing)).error.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
 
     const invalid = await feedback(task.id, 'feedback-zero', { quantity: 0 });
     expect(invalid.status).toBe(400);
@@ -423,14 +431,14 @@ describe('production feedbacks', () => {
   it('moves completed tasks from my tasks into order history', async () => {
     const task = await createTask();
     const myBefore = await api('/tablet/production/my-tasks', {}, proACookie);
-    expect((await myBefore.json() as any).data.map((row: any) => row.id)).toContain(task.id);
+    expect((await readJson<DataBody<ProductionTaskDto[]>>(myBefore)).data.map((row) => row.id)).toContain(task.id);
 
     expect((await feedback(task.id, 'history-key')).status).toBe(201);
 
     const myAfter = await api('/tablet/production/my-tasks', {}, proACookie);
-    expect((await myAfter.json() as any).data.map((row: any) => row.id)).not.toContain(task.id);
+    expect((await readJson<DataBody<ProductionTaskDto[]>>(myAfter)).data.map((row) => row.id)).not.toContain(task.id);
 
     const history = await api('/tablet/production/order-history', {}, proACookie);
-    expect((await history.json() as any).data.map((row: any) => row.id)).toContain(task.id);
+    expect((await readJson<DataBody<ProductionTaskDto[]>>(history)).data.map((row) => row.id)).toContain(task.id);
   });
 });

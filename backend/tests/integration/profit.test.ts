@@ -3,6 +3,25 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson } from './http.js';
+
+interface ProfitBody {
+  data: {
+    orderNo: string;
+    salesCents: number;
+    purchaseCents: number;
+    productionCents: number;
+    grossProfitCents: number;
+    grossMarginBasisPoints: number;
+    grossMarginPercent: number;
+    disclaimer: string;
+    basis: {
+      orderItems: Array<{ quantity: number; unitPriceCents: number; amountCents: number }>;
+      purchaseItems: Array<{ quantity: number; amountCents: number }>;
+      productionFeedbacks: Array<{ quantity: number; amountCents: number }>;
+    };
+  };
+}
 
 let server: TestServer;
 let adminCookie: string;
@@ -115,7 +134,7 @@ describe('T26 order profit', () => {
   it('matches A22: 1250 sales, 252 purchase, 120 production, 878 profit and 70.24%', async () => {
     const response = await api(`/orders/${orderId}/profit`);
     expect(response.status).toBe(200);
-    const body = (await response.json() as any);
+    const body = await readJson<ProfitBody>(response);
     expect(body.data).toMatchObject({
       orderNo: 'ORD-A22-0001',
       salesCents: 125_000,
@@ -160,7 +179,7 @@ describe('T26 order profit', () => {
       },
     });
 
-    const body = (await (await api(`/orders/${order.id}/profit`)).json() as any);
+    const body = await readJson<ProfitBody>(await api(`/orders/${order.id}/profit`));
     expect(body.data).toMatchObject({ salesCents: 0, grossProfitCents: 0, grossMarginPercent: 0 });
   });
 

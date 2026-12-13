@@ -6,6 +6,21 @@ import { config } from '../../src/config.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody, type DataBody } from './http.js';
+
+interface AttachmentDto {
+  id: string;
+  orderId: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  downloadUrl: string;
+  uploadedBy: { email: string };
+}
+
+interface AttachmentListBody {
+  data: AttachmentDto[];
+}
 
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF\n');
 const PNG = Buffer.concat([
@@ -119,7 +134,7 @@ describe('T27 order attachments', () => {
   it('uploads a PDF, lists and downloads the exact bytes, and audits the upload', async () => {
     const response = await upload(multipart('验收单.pdf', 'application/pdf', PDF));
     expect(response.status).toBe(201);
-    const body = (await response.json() as any);
+    const body = await readJson<DataBody<AttachmentDto>>(response);
     expect(body.data).toMatchObject({
       orderId,
       originalName: '验收单.pdf',
@@ -133,9 +148,9 @@ describe('T27 order attachments', () => {
     expect(stored.storageKey).toMatch(new RegExp(`^orders/${orderId}/[0-9a-f-]+\\.pdf$`));
     expect(stored.originalName).not.toContain(stored.storageKey);
 
-    const listed = (await (await list()).json() as any);
+    const listed = await readJson<AttachmentListBody>(await list());
     expect(listed.data).toHaveLength(1);
-    expect(listed.data[0].id).toBe(body.data.id);
+    expect(listed.data[0]!.id).toBe(body.data.id);
 
     const meta = await fetch(
       `${server.baseUrl}/api/v1/orders/${orderId}/attachments/${body.data.id}`,
@@ -168,38 +183,38 @@ describe('T27 order attachments', () => {
     for (const [name, mime, body] of cases) {
       const response = await upload(multipart(name, mime, body));
       expect(response.status, name).toBe(201);
-      const created = (await response.json() as any);
+      const created = await readJson<DataBody<AttachmentDto>>(response);
       const stored = await prisma.orderAttachment.findUniqueOrThrow({ where: { id: created.data.id } });
       writtenKeys.add(stored.storageKey);
     }
-    const listed = (await (await list()).json() as any);
+    const listed = await readJson<AttachmentListBody>(await list());
     expect(listed.data).toHaveLength(3);
   });
 
   it('rejects unsupported extensions, MIME spoofing and content spoofing without metadata', async () => {
     const exe = await upload(multipart('setup.exe', 'application/octet-stream', Buffer.from('MZ fake')));
     expect(exe.status).toBe(415);
-    expect(((await exe.json() as any)).error.code).toBe('UNSUPPORTED_FILE_TYPE');
+    expect((await readJson<ApiErrorBody>(exe)).error.code).toBe('UNSUPPORTED_FILE_TYPE');
 
     const mime = await upload(multipart('fake.pdf', 'image/png', PDF));
     expect(mime.status).toBe(415);
-    expect(((await mime.json() as any)).error.code).toBe('MIME_MISMATCH');
+    expect((await readJson<ApiErrorBody>(mime)).error.code).toBe('MIME_MISMATCH');
 
     const magic = await upload(multipart('renamed.pdf', 'application/pdf', PNG));
     expect(magic.status).toBe(415);
-    expect(((await magic.json() as any)).error.code).toBe('FILE_CONTENT_MISMATCH');
+    expect((await readJson<ApiErrorBody>(magic)).error.code).toBe('FILE_CONTENT_MISMATCH');
 
     const zip = await upload(multipart('generic.xlsx', XLSX_MIME, Buffer.from([0x50, 0x4b, 0x03, 0x04])));
     expect(zip.status).toBe(415);
 
     expect(await prisma.orderAttachment.count()).toBe(0);
-    expect((await (await list()).json() as any)).toMatchObject({ data: [] });
+    expect(await readJson<AttachmentListBody>(await list())).toMatchObject({ data: [] });
   });
 
   it('rejects path traversal names and oversized files without leaving rows', async () => {
     const traversal = await uploadRaw(rawMultipart('../escape.pdf', 'application/pdf', PDF));
     expect(traversal.status).toBe(400);
-    expect(((await traversal.json() as any)).error.code).toBe('INVALID_FILE_NAME');
+    expect((await readJson<ApiErrorBody>(traversal)).error.code).toBe('INVALID_FILE_NAME');
 
     const backslash = await uploadRaw(rawMultipart('..\\escape.pdf', 'application/pdf', PDF));
     expect(backslash.status).toBe(400);
@@ -215,7 +230,7 @@ describe('T27 order attachments', () => {
     expect((await upload(multipart('denied.pdf', 'application/pdf', PDF), logisticsCookie)).status).toBe(403);
     expect((await list(logisticsCookie)).status).toBe(403);
 
-    const created = (await (await upload(multipart('mine.pdf', 'application/pdf', PDF))).json() as any);
+    const created = await readJson<DataBody<AttachmentDto>>(await upload(multipart('mine.pdf', 'application/pdf', PDF)));
     writtenKeys.add(
       (await prisma.orderAttachment.findUniqueOrThrow({ where: { id: created.data.id } })).storageKey,
     );
@@ -260,7 +275,7 @@ describe('T27 order attachments', () => {
   });
 
   it('soft-deletes with audit, hides the row and blocks downloads while keeping the archive file', async () => {
-    const created = (await (await upload(multipart('可删除.pdf', 'application/pdf', PDF))).json() as any);
+    const created = await readJson<DataBody<AttachmentDto>>(await upload(multipart('可删除.pdf', 'application/pdf', PDF)));
     const stored = await prisma.orderAttachment.findUniqueOrThrow({ where: { id: created.data.id } });
     writtenKeys.add(stored.storageKey);
 
@@ -272,7 +287,7 @@ describe('T27 order attachments', () => {
     const deleted = await prisma.orderAttachment.findUniqueOrThrow({ where: { id: created.data.id } });
     expect(deleted.deletedAt).not.toBeNull();
     expect(deleted.deletedById).not.toBeNull();
-    expect((await (await list()).json() as any)).toMatchObject({ data: [] });
+    expect(await readJson<AttachmentListBody>(await list())).toMatchObject({ data: [] });
 
     const download = await fetch(
       `${server.baseUrl}/api/v1/orders/${orderId}/attachments/${created.data.id}/download`,

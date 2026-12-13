@@ -7,6 +7,7 @@ import {
   hashSessionToken,
 } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody } from './http.js';
 
 let server: TestServer;
 
@@ -23,9 +24,14 @@ beforeEach(async () => {
   await seedIdentityData(prisma);
 });
 
+interface LoginBody {
+  user?: { id: string; role: string; department: { code: string } | null };
+  error?: ApiErrorBody['error'];
+}
+
 interface LoginResult {
   response: Response;
-  body: { user?: { id: string; role: string; department: { code: string } | null }; error?: { code: string } };
+  body: LoginBody;
   setCookie: string;
   cookie: string;
 }
@@ -39,7 +45,7 @@ async function login(email: string, password = DEFAULT_SEED_PASSWORD): Promise<L
   const setCookie = response.headers.getSetCookie().join('\n');
   return {
     response,
-    body: (await response.json() as any) as LoginResult['body'],
+    body: await readJson<LoginBody>(response),
     setCookie,
     cookie: setCookie.split(';')[0] ?? '',
   };
@@ -145,7 +151,7 @@ describe('POST /api/v1/auth/login', () => {
       body: JSON.stringify({ email: 'admin@factory.local' }),
     });
     expect(missing.status).toBe(400);
-    expect(((await missing.json() as any) as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
+    expect((await readJson<ApiErrorBody>(missing)).error.code).toBe('VALIDATION_ERROR');
 
     const invalidEmail = await login('not-an-email');
     expect(invalidEmail.response.status).toBe(400);
@@ -158,7 +164,7 @@ describe('GET /api/v1/auth/me', () => {
     const response = await me(cookie);
 
     expect(response.status).toBe(200);
-    const payload = (await response.json() as any) as { user: { id: string; email: string; role: string } };
+    const payload = await readJson<{ user: { id: string; email: string; role: string } }>(response);
     expect(payload.user.id).toBe(body.user?.id);
     expect(payload.user).toMatchObject({ email: 'pro-a@factory.local', role: 'PRODUCTION' });
   });
@@ -166,7 +172,7 @@ describe('GET /api/v1/auth/me', () => {
   it('returns 401 without a cookie', async () => {
     const response = await me();
     expect(response.status).toBe(401);
-    expect(((await response.json() as any) as { error: { code: string } }).error.code).toBe('UNAUTHENTICATED');
+    expect((await readJson<ApiErrorBody>(response)).error.code).toBe('UNAUTHENTICATED');
   });
 
   it('reads role and active flag from the database on every request', async () => {
@@ -177,7 +183,7 @@ describe('GET /api/v1/auth/me', () => {
       data: { name: '包装专员（已改名）' },
     });
     const renamed = await me(cookie);
-    expect(((await renamed.json() as any) as { user: { name: string } }).user.name).toBe('包装专员（已改名）');
+    expect((await readJson<{ user: { name: string } }>(renamed)).user.name).toBe('包装专员（已改名）');
 
     await prisma.adminUser.update({
       where: { email: 'pack@factory.local' },

@@ -3,6 +3,8 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody, type DataBody } from './http.js';
+import type { OperationSummaryDto, OrderDto, PurchaseOrderDto } from './contracts.js';
 
 let server: TestServer;
 let adminCookie: string;
@@ -67,7 +69,7 @@ async function createOrder(quantity = 100) {
     }),
   });
   expect(response.status).toBe(201);
-  return (await response.json() as any).data;
+  return (await readJson<DataBody<OrderDto>>(response)).data;
 }
 
 function purchaseBody(orderItemId: string, overrides: Record<string, unknown> = {}) {
@@ -107,9 +109,9 @@ describe('purchase authorization', () => {
 describe('POST /orders/:id/purchase-orders', () => {
   it('creates one purchase with snapshots, exact cost and order status transition', async () => {
     const order = await createOrder();
-    const response = await createPurchase(order.id, order.items[0].id);
+    const response = await createPurchase(order.id, order.items[0]!.id);
     expect(response.status).toBe(201);
-    const purchase = (await response.json() as any).data;
+    const purchase = (await readJson<DataBody<PurchaseOrderDto>>(response)).data;
 
     expect(purchase.purchaseNo).toMatch(/^PO-\d{8}-0001$/);
     expect(purchase.order).toMatchObject({ id: order.id, orderNo: order.orderNo });
@@ -122,8 +124,8 @@ describe('POST /orders/:id/purchase-orders', () => {
     });
     expect(purchase.totalAmountCents).toBe(25_200);
     expect(purchase.items).toHaveLength(1);
-    expect(purchase.items[0]).toMatchObject({
-      orderItemId: order.items[0].id,
+    expect(purchase.items[0]!).toMatchObject({
+      orderItemId: order.items[0]!.id,
       partId: purchasePartId,
       partCode: 'PART-RM',
       partName: '原料',
@@ -141,11 +143,11 @@ describe('POST /orders/:id/purchase-orders', () => {
 
   it('rejects a second purchase for the same order without adding items', async () => {
     const order = await createOrder();
-    expect((await createPurchase(order.id, order.items[0].id)).status).toBe(201);
+    expect((await createPurchase(order.id, order.items[0]!.id)).status).toBe(201);
 
-    const duplicate = await createPurchase(order.id, order.items[0].id);
+    const duplicate = await createPurchase(order.id, order.items[0]!.id);
     expect(duplicate.status).toBe(409);
-    expect((await duplicate.json() as any).error.code).toBe('PURCHASE_ALREADY_EXISTS');
+    expect((await readJson<ApiErrorBody>(duplicate)).error.code).toBe('PURCHASE_ALREADY_EXISTS');
     expect(await prisma.purchaseOrder.count()).toBe(1);
     expect(await prisma.purchaseItem.count()).toBe(1);
   });
@@ -154,9 +156,9 @@ describe('POST /orders/:id/purchase-orders', () => {
     const first = await createOrder();
     const second = await createOrder(50);
 
-    const response = await createPurchase(first.id, second.items[0].id);
+    const response = await createPurchase(first.id, second.items[0]!.id);
     expect(response.status).toBe(400);
-    expect((await response.json() as any).error.code).toBe('ORDER_ITEM_NOT_IN_ORDER');
+    expect((await readJson<ApiErrorBody>(response)).error.code).toBe('ORDER_ITEM_NOT_IN_ORDER');
     expect(await prisma.purchaseOrder.count()).toBe(0);
     expect(await prisma.purchaseItem.count()).toBe(0);
   });
@@ -165,24 +167,24 @@ describe('POST /orders/:id/purchase-orders', () => {
     const order = await createOrder();
     await prisma.supplier.update({ where: { id: supplierId }, data: { active: false } });
 
-    const inactiveSupplier = await createPurchase(order.id, order.items[0].id);
+    const inactiveSupplier = await createPurchase(order.id, order.items[0]!.id);
     expect(inactiveSupplier.status).toBe(400);
-    expect((await inactiveSupplier.json() as any).error.code).toBe('INVALID_SUPPLIER');
+    expect((await readJson<ApiErrorBody>(inactiveSupplier)).error.code).toBe('INVALID_SUPPLIER');
 
     await prisma.supplier.update({ where: { id: supplierId }, data: { active: true } });
     await prisma.part.update({ where: { id: purchasePartId }, data: { active: false } });
-    const inactivePart = await createPurchase(order.id, order.items[0].id);
+    const inactivePart = await createPurchase(order.id, order.items[0]!.id);
     expect(inactivePart.status).toBe(400);
-    expect((await inactivePart.json() as any).error.code).toBe('INVALID_PART');
+    expect((await readJson<ApiErrorBody>(inactivePart)).error.code).toBe('INVALID_PART');
     expect(await prisma.purchaseOrder.count()).toBe(0);
   });
 
   it('rejects non-positive quantity and negative price', async () => {
     const order = await createOrder();
-    const zero = await createPurchase(order.id, order.items[0].id, {
+    const zero = await createPurchase(order.id, order.items[0]!.id, {
       items: [
         {
-          orderItemId: order.items[0].id,
+          orderItemId: order.items[0]!.id,
           partId: purchasePartId,
           quantity: 0,
           unitPriceCents: 252,
@@ -191,10 +193,10 @@ describe('POST /orders/:id/purchase-orders', () => {
     });
     expect(zero.status).toBe(400);
 
-    const negative = await createPurchase(order.id, order.items[0].id, {
+    const negative = await createPurchase(order.id, order.items[0]!.id, {
       items: [
         {
-          orderItemId: order.items[0].id,
+          orderItemId: order.items[0]!.id,
           partId: purchasePartId,
           quantity: 10,
           unitPriceCents: -1,
@@ -207,46 +209,48 @@ describe('POST /orders/:id/purchase-orders', () => {
 
   it('keeps supplier and part snapshots after master data rename', async () => {
     const order = await createOrder();
-    const response = await createPurchase(order.id, order.items[0].id);
-    const purchase = (await response.json() as any).data;
+    const response = await createPurchase(order.id, order.items[0]!.id);
+    const purchase = (await readJson<DataBody<PurchaseOrderDto>>(response)).data;
 
     await prisma.supplier.update({ where: { id: supplierId }, data: { name: '供应商新名称' } });
     await prisma.part.update({ where: { id: purchasePartId }, data: { name: '新原料名' } });
 
     const detail = await api(`/purchase-orders/${purchase.id}`);
     expect(detail.status).toBe(200);
-    const data = (await detail.json() as any).data;
+    const data = (await readJson<DataBody<PurchaseOrderDto>>(detail)).data;
     expect(data.supplier.name).toBe('采购供应商');
-    expect(data.items[0].partName).toBe('原料');
+    expect(data.items[0]!.partName).toBe('原料');
   });
 });
 
 describe('purchase read APIs', () => {
   it('lists purchases by order and returns detail', async () => {
     const order = await createOrder();
-    const created = (await (await createPurchase(order.id, order.items[0].id)).json() as any).data;
+    const created = (await readJson<DataBody<PurchaseOrderDto>>(
+      await createPurchase(order.id, order.items[0]!.id),
+    )).data;
 
     const list = await api(`/orders/${order.id}/purchase-orders`);
     expect(list.status).toBe(200);
-    const rows = (await list.json() as any).data;
+    const rows = (await readJson<DataBody<PurchaseOrderDto[]>>(list)).data;
     expect(rows).toHaveLength(1);
-    expect(rows[0].id).toBe(created.id);
+    expect(rows[0]!.id).toBe(created.id);
 
     const detail = await api(`/purchase-orders/${created.id}`);
     expect(detail.status).toBe(200);
-    expect((await detail.json() as any).data.purchaseNo).toBe(created.purchaseNo);
+    expect((await readJson<DataBody<PurchaseOrderDto>>(detail)).data.purchaseNo).toBe(created.purchaseNo);
   });
 
   it('reports purchased quantity in the order operation summary', async () => {
     const order = await createOrder();
-    await createPurchase(order.id, order.items[0].id);
+    await createPurchase(order.id, order.items[0]!.id);
 
     const response = await api(`/orders/${order.id}/operation-summary`);
     expect(response.status).toBe(200);
-    const summary = (await response.json() as any).data;
+    const summary = (await readJson<DataBody<OperationSummaryDto>>(response)).data;
     expect(summary.status).toBe('PURCHASING');
-    expect(summary.perItem[0]).toMatchObject({
-      itemId: order.items[0].id,
+    expect(summary.perItem[0]!).toMatchObject({
+      itemId: order.items[0]!.id,
       ordered: 100,
       purchased: 100,
       arrived: 0,

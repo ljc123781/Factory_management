@@ -3,6 +3,16 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody, type DataBody } from './http.js';
+import type {
+  ArrivalByKeyDto,
+  ArrivalDto,
+  ArrivalHistoryDto,
+  OperationSummaryDto,
+  OrderDto,
+  PendingArrivalDto,
+  PurchaseOrderDto,
+} from './contracts.js';
 
 let server: TestServer;
 let adminCookie: string;
@@ -72,7 +82,7 @@ async function createOrder(quantity = 100) {
     }),
   });
   expect(response.status).toBe(201);
-  return (await response.json() as any).data;
+  return (await readJson<DataBody<OrderDto>>(response)).data;
 }
 
 async function createPurchase() {
@@ -83,7 +93,7 @@ async function createPurchase() {
       supplierId,
       items: [
         {
-          orderItemId: order.items[0].id,
+          orderItemId: order.items[0]!.id,
           partId: purchasePartId,
           quantity: 100,
           unitPriceCents: 252,
@@ -92,8 +102,8 @@ async function createPurchase() {
     }),
   });
   expect(response.status).toBe(201);
-  const purchase = (await response.json() as any).data;
-  return { order, purchase, purchaseItemId: purchase.items[0].id as string };
+  const purchase = (await readJson<DataBody<PurchaseOrderDto>>(response)).data;
+  return { order, purchase, purchaseItemId: purchase.items[0]!.id };
 }
 
 function arrival(
@@ -138,7 +148,7 @@ describe('arrival authorization and idempotency key', () => {
       logisticsCookie,
     );
     expect(noKey.status).toBe(400);
-    const noKeyBody = (await noKey.json() as any);
+    const noKeyBody = await readJson<ApiErrorBody>(noKey);
     expect(noKeyBody.error.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
   });
 });
@@ -148,7 +158,7 @@ describe('POST /purchase-items/:id/arrivals', () => {
     const { order, purchase, purchaseItemId } = await createPurchase();
     const response = await arrival(purchaseItemId, 'arrival-full');
     expect(response.status).toBe(201);
-    const body = (await response.json() as any);
+    const body = await readJson<DataBody<ArrivalDto>>(response);
     expect(body.data).toMatchObject({
       purchaseItemId,
       purchaseOrderId: purchase.id,
@@ -167,16 +177,16 @@ describe('POST /purchase-items/:id/arrivals', () => {
     expect(await prisma.auditLog.count({ where: { action: 'arrival.create' } })).toBe(1);
 
     const detail = await api(`/purchase-orders/${purchase.id}`);
-    const purchaseDetail = (await detail.json() as any);
+    const purchaseDetail = await readJson<DataBody<PurchaseOrderDto>>(detail);
     expect(purchaseDetail.data.status).toBe('ARRIVED');
-    expect(purchaseDetail.data.items[0]).toMatchObject({
+    expect(purchaseDetail.data.items[0]!).toMatchObject({
       arrivedQuantity: 100,
       remainingQuantity: 0,
     });
 
     const summary = await api(`/orders/${order.id}/operation-summary`);
-    const summaryBody = (await summary.json() as any);
-    expect(summaryBody.data.perItem[0].arrived).toBe(100);
+    const summaryBody = await readJson<DataBody<OperationSummaryDto>>(summary);
+    expect(summaryBody.data.perItem[0]!.arrived).toBe(100);
     expect(summaryBody.data.allowedActions).toEqual(['DISPATCH_PRODUCTION']);
   });
 
@@ -184,12 +194,12 @@ describe('POST /purchase-items/:id/arrivals', () => {
     const { purchaseItemId } = await createPurchase();
     const first = await arrival(purchaseItemId, 'arrival-replay');
     expect(first.status).toBe(201);
-    const firstBody = (await first.json() as any);
+    const firstBody = await readJson<DataBody<ArrivalDto>>(first);
 
     const second = await arrival(purchaseItemId, 'arrival-replay');
     expect(second.status).toBe(201);
     expect(second.headers.get('idempotency-replayed')).toBe('true');
-    const secondBody = (await second.json() as any);
+    const secondBody = await readJson<DataBody<ArrivalDto>>(second);
 
     expect(secondBody.data.id).toBe(firstBody.data.id);
     expect(secondBody.data.cumulativeArrived).toBe(100);
@@ -204,7 +214,7 @@ describe('POST /purchase-items/:id/arrivals', () => {
 
     const second = await arrival(purchaseItemId, 'arrival-different', { quantity: 99 });
     expect(second.status).toBe(409);
-    const body = (await second.json() as any);
+    const body = await readJson<ApiErrorBody>(second);
     expect(body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
     expect(await prisma.arrival.count()).toBe(1);
   });
@@ -214,7 +224,9 @@ describe('POST /purchase-items/:id/arrivals', () => {
     const responses = await Promise.all(
       Array.from({ length: 5 }, () => arrival(purchaseItemId, 'arrival-concurrent')),
     );
-    const bodies = await Promise.all(responses.map((response) => response.json() as any as Promise<any>));
+    const bodies = await Promise.all(
+      responses.map((response) => readJson<DataBody<ArrivalDto>>(response)),
+    );
     expect(responses.every((response) => response.status === 201)).toBe(true);
     const ids = new Set(bodies.map((body) => body.data.id));
     expect(ids.size).toBe(1);
@@ -239,7 +251,7 @@ describe('POST /purchase-items/:id/arrivals', () => {
     const { purchaseItemId } = await createPurchase();
     const response = await arrival(purchaseItemId, 'arrival-over', { quantity: 101 });
     expect(response.status).toBe(409);
-    const body = (await response.json() as any);
+    const body = await readJson<ApiErrorBody>(response);
     expect(body.error.code).toBe('ARRIVAL_EXCEEDS_PURCHASE');
     expect(body.error.details).toMatchObject({
       purchaseQuantity: 100,
@@ -254,7 +266,7 @@ describe('POST /purchase-items/:id/arrivals', () => {
     const { purchaseItemId } = await createPurchase();
     const first = await arrival(purchaseItemId, 'arrival-part-1', { quantity: 40 });
     expect(first.status).toBe(201);
-    const firstBody = (await first.json() as any);
+    const firstBody = await readJson<DataBody<ArrivalDto>>(first);
     expect(firstBody.data).toMatchObject({
       cumulativeArrived: 40,
       remainingQuantity: 60,
@@ -263,7 +275,7 @@ describe('POST /purchase-items/:id/arrivals', () => {
 
     const second = await arrival(purchaseItemId, 'arrival-part-2', { quantity: 60 });
     expect(second.status).toBe(201);
-    const secondBody = (await second.json() as any);
+    const secondBody = await readJson<DataBody<ArrivalDto>>(second);
     expect(secondBody.data).toMatchObject({
       cumulativeArrived: 100,
       remainingQuantity: 0,
@@ -277,7 +289,7 @@ describe('POST /purchase-items/:id/arrivals', () => {
     expect((await arrival(purchaseItemId, 'arrival-fill')).status).toBe(201);
     const extra = await arrival(purchaseItemId, 'arrival-extra', { quantity: 1 });
     expect(extra.status).toBe(409);
-    expect(((await extra.json() as any)).error.code).toBe('ARRIVAL_EXCEEDS_PURCHASE');
+    expect((await readJson<ApiErrorBody>(extra)).error.code).toBe('ARRIVAL_EXCEEDS_PURCHASE');
     expect(await prisma.arrival.count()).toBe(1);
   });
 
@@ -311,7 +323,7 @@ describe('GET arrival history', () => {
 
     const admin = await api(`/purchase-items/${purchaseItemId}/arrivals`);
     expect(admin.status).toBe(200);
-    const body = (await admin.json() as any);
+    const body = await readJson<DataBody<ArrivalHistoryDto>>(admin);
     expect(body.data).toMatchObject({
       purchaseItemId,
       purchaseQuantity: 100,
@@ -319,7 +331,7 @@ describe('GET arrival history', () => {
       remainingQuantity: 0,
     });
     expect(body.data.arrivals).toHaveLength(2);
-    expect(body.data.arrivals[0].quantity).toBe(40);
+    expect(body.data.arrivals[0]!.quantity).toBe(40);
 
     const logistics = await api(`/purchase-items/${purchaseItemId}/arrivals`, {}, logisticsCookie);
     expect(logistics.status).toBe(200);
@@ -339,9 +351,9 @@ describe('arrival queue and idempotency lookup', () => {
 
     const first = await api('/arrivals/pending', {}, logisticsCookie);
     expect(first.status).toBe(200);
-    const firstBody = (await first.json() as any);
+    const firstBody = await readJson<DataBody<PendingArrivalDto[]>>(first);
     expect(firstBody.data).toHaveLength(1);
-    expect(firstBody.data[0]).toMatchObject({
+    expect(firstBody.data[0]!).toMatchObject({
       purchaseItemId,
       purchaseNo: purchase.purchaseNo,
       purchaseQuantity: 100,
@@ -350,11 +362,15 @@ describe('arrival queue and idempotency lookup', () => {
     });
 
     expect((await arrival(purchaseItemId, 'arrival-queue-partial', { quantity: 40 })).status).toBe(201);
-    const partial = (await (await api('/arrivals/pending', {}, logisticsCookie)).json() as any);
-    expect(partial.data[0]).toMatchObject({ arrivedQuantity: 40, remainingQuantity: 60 });
+    const partial = await readJson<DataBody<PendingArrivalDto[]>>(
+      await api('/arrivals/pending', {}, logisticsCookie),
+    );
+    expect(partial.data[0]!).toMatchObject({ arrivedQuantity: 40, remainingQuantity: 60 });
 
     expect((await arrival(purchaseItemId, 'arrival-queue-rest', { quantity: 60 })).status).toBe(201);
-    const done = (await (await api('/arrivals/pending', {}, logisticsCookie)).json() as any);
+    const done = await readJson<DataBody<PendingArrivalDto[]>>(
+      await api('/arrivals/pending', {}, logisticsCookie),
+    );
     expect(done.data).toHaveLength(0);
 
     expect((await api('/arrivals/pending')).status).toBe(200);
@@ -365,11 +381,11 @@ describe('arrival queue and idempotency lookup', () => {
     const key = 'arrival-lookup-completed';
     const created = await arrival(purchaseItemId, key, { quantity: 25, remark: '查询测试' });
     expect(created.status).toBe(201);
-    const createdBody = (await created.json() as any);
+    const createdBody = await readJson<DataBody<ArrivalDto>>(created);
 
     const found = await api(`/arrivals/by-key/${key}`, {}, logisticsCookie);
     expect(found.status).toBe(200);
-    const foundBody = (await found.json() as any);
+    const foundBody = await readJson<DataBody<ArrivalByKeyDto>>(found);
     expect(foundBody.data).toMatchObject({
       key,
       status: 'COMPLETED',
@@ -396,7 +412,7 @@ describe('arrival queue and idempotency lookup', () => {
 
     const response = await api('/arrivals/by-key/arrival-lookup-in-progress', {}, logisticsCookie);
     expect(response.status).toBe(202);
-    const body = (await response.json() as any);
+    const body = await readJson<DataBody<ArrivalByKeyDto>>(response);
     expect(body.data.status).toBe('IN_PROGRESS');
   });
 });

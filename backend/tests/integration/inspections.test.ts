@@ -3,6 +3,14 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody, type DataBody } from './http.js';
+import type {
+  InspectionDto,
+  OperationSummaryDto,
+  OrderDto,
+  ProductionTaskDto,
+  PurchaseOrderDto,
+} from './contracts.js';
 
 let server: TestServer;
 let adminCookie: string;
@@ -85,7 +93,7 @@ async function createOrder(quantity = 100) {
     }),
   });
   expect(response.status).toBe(201);
-  return (await response.json() as any).data;
+  return (await readJson<DataBody<OrderDto>>(response)).data;
 }
 
 async function createReadyOrder(quantity = 100) {
@@ -97,7 +105,7 @@ async function createReadyOrder(quantity = 100) {
       supplierId,
       items: [
         {
-          orderItemId: order.items[0].id,
+          orderItemId: order.items[0]!.id,
           partId: purchasePartId,
           quantity,
           unitPriceCents: 252,
@@ -106,9 +114,9 @@ async function createReadyOrder(quantity = 100) {
     }),
   });
   expect(purchaseResponse.status).toBe(201);
-  const purchase = (await purchaseResponse.json() as any).data;
+  const purchase = (await readJson<DataBody<PurchaseOrderDto>>(purchaseResponse)).data;
   const arrivalResponse = await api(
-    `/purchase-items/${purchase.items[0].id}/arrivals`,
+    `/purchase-items/${purchase.items[0]!.id}/arrivals`,
     {
       method: 'POST',
       headers: { 'idempotency-key': `qc-ready-${Date.now()}-${fixtureSequence}` },
@@ -117,7 +125,7 @@ async function createReadyOrder(quantity = 100) {
     logisticsCookie,
   );
   expect(arrivalResponse.status).toBe(201);
-  return { order, orderItemId: order.items[0].id as string };
+  return { order, orderItemId: order.items[0]!.id };
 }
 
 async function dispatchProduction(order: { id: string }, orderItemId: string, quantity = 100) {
@@ -133,7 +141,7 @@ async function dispatchProduction(order: { id: string }, orderItemId: string, qu
     }),
   });
   expect(response.status).toBe(201);
-  return (await response.json() as any).data;
+  return (await readJson<DataBody<ProductionTaskDto>>(response)).data;
 }
 
 async function reportFull(taskId: string, quantity = 100) {
@@ -167,7 +175,7 @@ async function createInspection() {
   const { order, task } = await completedProduction();
   const response = await dispatchInspection(order.id, task.id);
   expect(response.status).toBe(201);
-  return { order, task, inspection: (await response.json() as any).data };
+  return { order, task, inspection: (await readJson<DataBody<InspectionDto>>(response)).data };
 }
 
 async function recordResult(
@@ -186,7 +194,7 @@ describe('quality inspection', () => {
   it('requires authentication and the QC role to record results', async () => {
     const { order, task } = await completedProduction();
     const inspectionResponse = await dispatchInspection(order.id, task.id);
-    const inspection = (await inspectionResponse.json() as any).data;
+    const inspection = (await readJson<DataBody<InspectionDto>>(inspectionResponse)).data;
 
     const anonymous = await api('/inspections/pending', {}, '');
     expect(anonymous.status).toBe(401);
@@ -224,14 +232,14 @@ describe('quality inspection', () => {
     const task = await dispatchProduction(order, orderItemId);
     const response = await dispatchInspection(order.id, task.id);
     expect(response.status).toBe(409);
-    expect((await response.json() as any).error.code).toBe('PRODUCTION_NOT_COMPLETED');
+    expect((await readJson<ApiErrorBody>(response)).error.code).toBe('PRODUCTION_NOT_COMPLETED');
   });
 
   it('dispatches one inspection and moves the order to PENDING_QC', async () => {
     const { order, task } = await completedProduction();
     const response = await dispatchInspection(order.id, task.id);
     expect(response.status).toBe(201);
-    const inspection = (await response.json() as any).data;
+    const inspection = (await readJson<DataBody<InspectionDto>>(response)).data;
     expect(inspection).toMatchObject({
       orderId: order.id,
       productionOrderId: task.id,
@@ -246,7 +254,7 @@ describe('quality inspection', () => {
 
     const duplicate = await dispatchInspection(order.id, task.id);
     expect(duplicate.status).toBe(409);
-    expect((await duplicate.json() as any).error.code).toBe('INSPECTION_ALREADY_EXISTS');
+    expect((await readJson<ApiErrorBody>(duplicate)).error.code).toBe('INSPECTION_ALREADY_EXISTS');
 
     const audit = await prisma.auditLog.findFirst({
       where: { action: 'inspection.dispatch', resourceId: inspection.id },
@@ -263,7 +271,7 @@ describe('quality inspection', () => {
       unqualifiedQuantity: 5,
     });
     expect(mismatch.status).toBe(400);
-    expect((await mismatch.json() as any).error.code).toBe('INSPECTION_QUANTITY_MISMATCH');
+    expect((await readJson<ApiErrorBody>(mismatch)).error.code).toBe('INSPECTION_QUANTITY_MISMATCH');
 
     const over = await recordResult(inspection.id, {
       inspectedQuantity: 101,
@@ -271,7 +279,7 @@ describe('quality inspection', () => {
       unqualifiedQuantity: 0,
     });
     expect(over.status).toBe(400);
-    expect((await over.json() as any).error.code).toBe('INSPECTION_EXCEEDS_DISPATCH');
+    expect((await readJson<ApiErrorBody>(over)).error.code).toBe('INSPECTION_EXCEEDS_DISPATCH');
 
     const unqualified = await recordResult(inspection.id, {
       inspectedQuantity: 100,
@@ -279,7 +287,7 @@ describe('quality inspection', () => {
       unqualifiedQuantity: 30,
     });
     expect(unqualified.status).toBe(400);
-    expect((await unqualified.json() as any).error.code).toBe('UNQUALIFIED_NOT_SUPPORTED');
+    expect((await readJson<ApiErrorBody>(unqualified)).error.code).toBe('UNQUALIFIED_NOT_SUPPORTED');
 
     const stillPending = await prisma.inspection.findUniqueOrThrow({ where: { id: inspection.id } });
     expect(stillPending.status).toBe('PENDING');
@@ -294,7 +302,7 @@ describe('quality inspection', () => {
       note: '外观与尺寸合格',
     });
     expect(response.status).toBe(201);
-    const recorded = (await response.json() as any).data;
+    const recorded = (await readJson<DataBody<InspectionDto>>(response)).data;
     expect(recorded.status).toBe('RECORDED');
     expect(recorded.passedQuantity).toBe(0);
     expect(recorded.result).toMatchObject({ inspectedQuantity: 100, qualifiedQuantity: 100 });
@@ -303,8 +311,8 @@ describe('quality inspection', () => {
     expect(orderAfterRecord.status).toBe('PENDING_QC');
 
     const summary = await api(`/orders/${order.id}/operation-summary`);
-    const summaryBody = (await summary.json() as any).data;
-    expect(summaryBody.perItem[0].passed).toBe(0);
+    const summaryBody = (await readJson<DataBody<OperationSummaryDto>>(summary)).data;
+    expect(summaryBody.perItem[0]!.passed).toBe(0);
     expect(summaryBody.allowedActions).toContain('DECIDE_QC');
 
     const second = await recordResult(inspection.id, {
@@ -313,7 +321,7 @@ describe('quality inspection', () => {
       unqualifiedQuantity: 0,
     });
     expect(second.status).toBe(409);
-    expect((await second.json() as any).error.code).toBe('INSPECTION_ALREADY_RECORDED');
+    expect((await readJson<ApiErrorBody>(second)).error.code).toBe('INSPECTION_ALREADY_RECORDED');
   });
 
   it('administrator PASS releases the quantity and repeated PASS does not add it again', async () => {
@@ -329,7 +337,7 @@ describe('quality inspection', () => {
       body: JSON.stringify({ decision: 'PASS' }),
     });
     expect(pass.status).toBe(200);
-    const passed = (await pass.json() as any).data;
+    const passed = (await readJson<DataBody<InspectionDto>>(pass)).data;
     expect(passed).toMatchObject({ status: 'PASSED', decision: 'PASS', passedQuantity: 100 });
 
     const reloaded = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
@@ -340,11 +348,11 @@ describe('quality inspection', () => {
       body: JSON.stringify({ decision: 'PASS' }),
     });
     expect(repeat.status).toBe(200);
-    expect((await repeat.json() as any).data.passedQuantity).toBe(100);
+    expect((await readJson<DataBody<InspectionDto>>(repeat)).data.passedQuantity).toBe(100);
 
     const summary = await api(`/orders/${order.id}/operation-summary`);
-    const summaryBody = (await summary.json() as any).data;
-    expect(summaryBody.perItem[0].passed).toBe(100);
+    const summaryBody = (await readJson<DataBody<OperationSummaryDto>>(summary)).data;
+    expect(summaryBody.perItem[0]!.passed).toBe(100);
     expect(summaryBody.allowedActions).not.toContain('DECIDE_QC');
 
     const audits = await prisma.auditLog.count({
@@ -367,7 +375,7 @@ describe('quality inspection', () => {
         body: JSON.stringify({ decision }),
       });
       expect(response.status).toBe(400);
-      expect((await response.json() as any).error.code).toBe('DECISION_NOT_SUPPORTED');
+      expect((await readJson<ApiErrorBody>(response)).error.code).toBe('DECISION_NOT_SUPPORTED');
     }
   });
 
@@ -378,7 +386,7 @@ describe('quality inspection', () => {
       body: JSON.stringify({ decision: 'PASS' }),
     });
     expect(response.status).toBe(409);
-    expect((await response.json() as any).error.code).toBe('INSPECTION_NOT_RECORDED');
+    expect((await readJson<ApiErrorBody>(response)).error.code).toBe('INSPECTION_NOT_RECORDED');
   });
 
   it('validates dispatch quantity, ownership and order state', async () => {
@@ -386,17 +394,17 @@ describe('quality inspection', () => {
 
     const mismatch = await dispatchInspection(order.id, task.id, 99);
     expect(mismatch.status).toBe(400);
-    expect((await mismatch.json() as any).error.code).toBe('INSPECTION_QUANTITY_MISMATCH');
+    expect((await readJson<ApiErrorBody>(mismatch)).error.code).toBe('INSPECTION_QUANTITY_MISMATCH');
 
     const second = await completedProduction();
     const notOwned = await dispatchInspection(order.id, second.task.id);
     expect(notOwned.status).toBe(400);
-    expect((await notOwned.json() as any).error.code).toBe('INVALID_PRODUCTION_ORDER');
+    expect((await readJson<ApiErrorBody>(notOwned)).error.code).toBe('INVALID_PRODUCTION_ORDER');
 
     await prisma.order.update({ where: { id: order.id }, data: { status: 'PURCHASING' } });
     const notReady = await dispatchInspection(order.id, task.id);
     expect(notReady.status).toBe(409);
-    expect((await notReady.json() as any).error.code).toBe('ORDER_NOT_INSPECTABLE');
+    expect((await readJson<ApiErrorBody>(notReady)).error.code).toBe('ORDER_NOT_INSPECTABLE');
   });
 
   it('lists pending inspections only for QC and exposes the inspection detail', async () => {
@@ -404,7 +412,7 @@ describe('quality inspection', () => {
 
     const pending = await api('/inspections/pending', {}, qcCookie);
     expect(pending.status).toBe(200);
-    const pendingBody = (await pending.json() as any).data;
+    const pendingBody = (await readJson<DataBody<InspectionDto[]>>(pending)).data;
     expect(pendingBody).toHaveLength(1);
     expect(pendingBody[0]).toMatchObject({
       id: inspection.id,
@@ -417,7 +425,7 @@ describe('quality inspection', () => {
 
     const detail = await api(`/inspections/${inspection.id}`, {}, qcCookie);
     expect(detail.status).toBe(200);
-    expect((await detail.json() as any).data.quantity).toBe(100);
+    expect((await readJson<DataBody<InspectionDto>>(detail)).data.quantity).toBe(100);
   });
 
   it('enforces the database quantity-sum constraint', async () => {

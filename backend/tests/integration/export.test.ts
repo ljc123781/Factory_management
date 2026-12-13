@@ -4,6 +4,7 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody, type DataBody } from './http.js';
 
 type XlsxLoadInput = Parameters<ExcelJS.Workbook['xlsx']['load']>[0];
 
@@ -64,7 +65,7 @@ async function createOrder(quantity: number, unitPriceCents: number) {
     }),
   });
   expect(response.status).toBe(201);
-  return ((await response.json() as any) as { data: { id: string; orderNo: string } }).data;
+  return (await readJson<DataBody<{ id: string; orderNo: string }>>(response)).data;
 }
 
 async function exportOrders(query = '', cookie = adminCookie) {
@@ -141,10 +142,10 @@ describe('GET /api/v1/exports/orders', () => {
 
     const listResponse = await api('/orders?search=CUS-EXPORT&pageSize=100');
     expect(listResponse.status).toBe(200);
-    const list = (await listResponse.json() as any) as {
+    const list = await readJson<{
       data: Array<{ orderNo: string; totalAmountCents: number }>;
       pagination: { total: number };
-    };
+    }>(listResponse);
 
     const { buffer } = await exportOrders('?search=CUS-EXPORT');
     const sheet = await readSheet(buffer);
@@ -186,7 +187,7 @@ describe('GET /api/v1/exports/orders', () => {
   it('rejects unknown export types', async () => {
     const response = await api('/exports/customers');
     expect(response.status).toBe(404);
-    const body = (await response.json() as any) as { error: { code: string } };
+    const body = await readJson<ApiErrorBody>(response);
     expect(body.error.code).toBe('NOT_FOUND');
   });
 

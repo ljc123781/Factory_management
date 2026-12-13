@@ -3,6 +3,39 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody, type DataBody } from './http.js';
+
+interface PartStockDto {
+  partId: string;
+  partCode: string;
+  partName: string;
+  quantity: number;
+  inventoryId: string | null;
+  version: number;
+}
+
+interface PartListBody {
+  data: PartStockDto[];
+  pagination: { total: number };
+}
+
+interface AdjustBody {
+  data: {
+    inventoryId: string;
+    logId: string;
+    before: number;
+    delta: number;
+    after: number;
+  };
+}
+
+interface InventoryLogDto {
+  before: number;
+  delta: number;
+  after: number;
+  reason: string;
+  actor: { email: string };
+}
 
 let server: TestServer;
 let adminCookie: string;
@@ -68,7 +101,7 @@ describe('T24 inventory', () => {
   it('lists every active part with an implicit zero balance and supports search', async () => {
     const response = await api('/inventory/parts?search=库存测试');
     expect(response.status).toBe(200);
-    const body = (await response.json() as any);
+    const body = await readJson<PartListBody>(response);
     expect(body.data).toHaveLength(1);
     expect(body.data[0]).toMatchObject({
       partId,
@@ -84,7 +117,7 @@ describe('T24 inventory', () => {
   it('creates stock on the first positive adjustment and writes a ledger row', async () => {
     const response = await adjustPart(10, 'inv-create-1');
     expect(response.status).toBe(200);
-    const body = (await response.json() as any);
+    const body = await readJson<AdjustBody>(response);
     expect(body.data).toMatchObject({ before: 0, delta: 10, after: 10 });
 
     const inventory = await prisma.partInventory.findUniqueOrThrow({ where: { partId } });
@@ -98,7 +131,7 @@ describe('T24 inventory', () => {
   it('rejects a negative adjustment when no stock record exists', async () => {
     const response = await adjustPart(-1, 'inv-missing-1');
     expect(response.status).toBe(409);
-    const body = (await response.json() as any);
+    const body = await readJson<ApiErrorBody>(response);
     expect(body.error.code).toBe('STOCK_NOT_FOUND');
     expect(await prisma.partInventory.count()).toBe(0);
     expect(await prisma.inventoryLog.count()).toBe(0);
@@ -108,7 +141,7 @@ describe('T24 inventory', () => {
     expect((await adjustPart(10, 'inv-seed-1')).status).toBe(200);
     const response = await adjustPart(-11, 'inv-short-1');
     expect(response.status).toBe(409);
-    expect(((await response.json() as any)).error.code).toBe('STOCK_INSUFFICIENT');
+    expect((await readJson<ApiErrorBody>(response)).error.code).toBe('STOCK_INSUFFICIENT');
     const inventory = await prisma.partInventory.findUniqueOrThrow({ where: { partId } });
     expect(inventory.quantity).toBe(10);
     expect(await prisma.inventoryLog.count()).toBe(1);
@@ -116,17 +149,17 @@ describe('T24 inventory', () => {
 
   it('replays the same key and rejects the same key with a different body', async () => {
     const first = await adjustPart(10, 'inv-idem-1');
-    const firstBody = (await first.json() as any);
+    const firstBody = await readJson<AdjustBody>(first);
     const replay = await adjustPart(10, 'inv-idem-1');
     expect(replay.status).toBe(200);
-    const replayBody = (await replay.json() as any);
+    const replayBody = await readJson<AdjustBody>(replay);
     expect(replayBody.data.logId).toBe(firstBody.data.logId);
     expect(replayBody.data.after).toBe(10);
     expect(await prisma.inventoryLog.count()).toBe(1);
 
     const conflict = await adjustPart(5, 'inv-idem-1');
     expect(conflict.status).toBe(409);
-    expect(((await conflict.json() as any)).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect((await readJson<ApiErrorBody>(conflict)).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
     expect((await prisma.partInventory.findUniqueOrThrow({ where: { partId } })).quantity).toBe(10);
   });
 
@@ -144,11 +177,11 @@ describe('T24 inventory', () => {
 
     const first = await adjustPart(10, 'inv-actor-key');
     expect(first.status).toBe(200);
-    expect(((await first.json() as any)).data.after).toBe(10);
+    expect((await readJson<AdjustBody>(first)).data.after).toBe(10);
 
     const replay = await adjustPart(10, 'inv-actor-key', '盘点调整', otherCookie);
     expect(replay.status).toBe(409);
-    expect(((await replay.json() as any)).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect((await readJson<ApiErrorBody>(replay)).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
     expect((await prisma.partInventory.findUniqueOrThrow({ where: { partId } })).quantity).toBe(10);
     expect(await prisma.inventoryLog.count()).toBe(1);
   });
@@ -178,13 +211,13 @@ describe('T24 inventory', () => {
   });
 
   it('returns ledger entries and forbids non-admin inventory access', async () => {
-    const created = (await (await adjustPart(10, 'inv-log-1')).json() as any);
+    const created = await readJson<AdjustBody>(await adjustPart(10, 'inv-log-1'));
     const logs = await api(`/inventory/parts/${created.data.inventoryId}/logs`);
     expect(logs.status).toBe(200);
-    const body = (await logs.json() as any);
+    const body = await readJson<{ data: InventoryLogDto[] }>(logs);
     expect(body.data).toHaveLength(1);
-    expect(body.data[0]).toMatchObject({ before: 0, delta: 10, after: 10, reason: '盘点调整' });
-    expect(body.data[0].actor.email).toBe('admin@factory.local');
+    expect(body.data[0]!).toMatchObject({ before: 0, delta: 10, after: 10, reason: '盘点调整' });
+    expect(body.data[0]!.actor.email).toBe('admin@factory.local');
 
     expect((await api('/inventory/parts', {}, logisticsCookie)).status).toBe(403);
     expect((await adjustPart(1, 'inv-forbidden', 'x', logisticsCookie)).status).toBe(403);

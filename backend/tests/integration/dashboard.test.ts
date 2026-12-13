@@ -5,6 +5,53 @@ import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { ORDER_STATUS_LABELS } from '../../src/orders/state.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson } from './http.js';
+
+interface OrderStatsBody {
+  data: {
+    totalOrders: number;
+    scope: string;
+    byStatus: Array<{ status: string; count: number }>;
+  };
+}
+
+interface ProductionProgressBody {
+  data: {
+    totalTasks: number;
+    statusCounts: Record<string, number>;
+    dispatchedQuantity: number;
+    reportedQuantity: number;
+    progressBasisPoints: number;
+    progressPercent: number;
+    note: string;
+  };
+}
+
+interface ProfitStatsBody {
+  data: {
+    orderCount: number;
+    salesCents: number;
+    purchaseCents: number;
+    productionCents: number;
+    grossProfitCents: number;
+    grossMarginBasisPoints: number;
+    grossMarginPercent: number;
+    disclaimer: string;
+    byOrder: Array<{
+      orderId: string;
+      salesCents: number;
+      purchaseCents: number;
+      productionCents: number;
+      grossProfitCents: number;
+      grossMarginBasisPoints: number;
+    }>;
+  };
+}
+
+interface OrderPageBody {
+  data: unknown[];
+  pagination: { total: number };
+}
 
 const STATUSES = Object.keys(ORDER_STATUS_LABELS) as OrderStatus[];
 
@@ -116,13 +163,13 @@ beforeEach(async () => {
 
 describe('T30 dashboard', () => {
   it('returns zeroed, explicit data for an empty database', async () => {
-    const stats = (await (await api('/dashboard/order-stats')).json() as any);
+    const stats = await readJson<OrderStatsBody>(await api('/dashboard/order-stats'));
     expect(stats.data.totalOrders).toBe(0);
     expect(stats.data.scope).toBe('ALL_ORDERS');
     expect(stats.data.byStatus).toHaveLength(8);
-    expect(stats.data.byStatus.every((row: any) => row.count === 0)).toBe(true);
+    expect(stats.data.byStatus.every((row) => row.count === 0)).toBe(true);
 
-    const progress = (await (await api('/dashboard/production-progress')).json() as any);
+    const progress = await readJson<ProductionProgressBody>(await api('/dashboard/production-progress'));
     expect(progress.data).toMatchObject({
       totalTasks: 0,
       statusCounts: { PENDING: 0, IN_PROGRESS: 0, COMPLETED: 0 },
@@ -133,7 +180,7 @@ describe('T30 dashboard', () => {
     });
     expect(progress.data.note).toContain('不计算每小时产能');
 
-    const profit = (await (await api('/dashboard/profit-stats')).json() as any);
+    const profit = await readJson<ProfitStatsBody>(await api('/dashboard/profit-stats'));
     expect(profit.data).toMatchObject({
       orderCount: 0,
       salesCents: 0,
@@ -149,16 +196,16 @@ describe('T30 dashboard', () => {
   it('returns eight status counts whose sum and per-status values match the order list', async () => {
     for (const status of STATUSES) await createOrder(status);
 
-    const stats = (await (await api('/dashboard/order-stats')).json() as any);
+    const stats = await readJson<OrderStatsBody>(await api('/dashboard/order-stats'));
     expect(stats.data.totalOrders).toBe(8);
-    expect(stats.data.byStatus.map((row: any) => row.status)).toEqual(STATUSES);
+    expect(stats.data.byStatus.map((row) => row.status)).toEqual(STATUSES);
     for (const row of stats.data.byStatus) {
       expect(row.count).toBe(1);
-      const list = (await (await api(`/orders?status=${row.status}&pageSize=100`)).json() as any);
+      const list = await readJson<OrderPageBody>(await api(`/orders?status=${row.status}&pageSize=100`));
       expect(list.pagination.total).toBe(row.count);
     }
 
-    const all = (await (await api('/orders?pageSize=100')).json() as any);
+    const all = await readJson<OrderPageBody>(await api('/orders?pageSize=100'));
     expect(all.pagination.total).toBe(stats.data.totalOrders);
   });
 
@@ -170,7 +217,7 @@ describe('T30 dashboard', () => {
     await createTask(second.order.id, second.item.id, 'COMPLETED', 40, 40);
     await createTask(third.order.id, third.item.id, 'PENDING', 10, 0);
 
-    const body = (await (await api('/dashboard/production-progress')).json() as any);
+    const body = await readJson<ProductionProgressBody>(await api('/dashboard/production-progress'));
     expect(body.data).toMatchObject({
       totalTasks: 3,
       statusCounts: { PENDING: 1, IN_PROGRESS: 1, COMPLETED: 1 },
@@ -214,7 +261,7 @@ describe('T30 dashboard', () => {
     });
     await createOrder('PENDING_PURCHASE', 4, 10_000);
 
-    const body = (await (await api('/dashboard/profit-stats')).json() as any);
+    const body = await readJson<ProfitStatsBody>(await api('/dashboard/profit-stats'));
     expect(body.data).toMatchObject({
       orderCount: 2,
       salesCents: 165_000,
@@ -227,7 +274,7 @@ describe('T30 dashboard', () => {
     expect(body.data.disclaimer).toContain('不等同于最终财务利润');
     expect(body.data.byOrder).toHaveLength(2);
 
-    const fullRow = body.data.byOrder.find((row: any) => row.orderId === full.order.id);
+    const fullRow = body.data.byOrder.find((row) => row.orderId === full.order.id);
     expect(fullRow).toMatchObject({
       salesCents: 125_000,
       purchaseCents: 25_200,
@@ -235,9 +282,11 @@ describe('T30 dashboard', () => {
       grossProfitCents: 87_800,
       grossMarginBasisPoints: 7_024,
     });
-    const detail = (await (await api(`/orders/${full.order.id}/profit`)).json() as any);
-    expect(fullRow.grossProfitCents).toBe(detail.data.grossProfitCents);
-    expect(fullRow.salesCents).toBe(detail.data.salesCents);
+    const detail = await readJson<{
+      data: { grossProfitCents: number; salesCents: number };
+    }>(await api(`/orders/${full.order.id}/profit`));
+    expect(fullRow!.grossProfitCents).toBe(detail.data.grossProfitCents);
+    expect(fullRow!.salesCents).toBe(detail.data.salesCents);
   });
 
   it('rejects anonymous and non-admin access to every dashboard endpoint', async () => {

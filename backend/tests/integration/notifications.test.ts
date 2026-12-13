@@ -3,6 +3,28 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type DataBody } from './http.js';
+import type { ArrivalDto, OrderDetailDto, PurchaseOrderDto } from './contracts.js';
+
+interface NotificationDto {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  orderId: string;
+  orderNo: string;
+  readAt: string | null;
+}
+
+interface NotificationListBody {
+  data: NotificationDto[];
+  meta: { page: number; pageSize: number; total: number; unreadCount: number };
+}
+
+interface NotificationReadBody {
+  data: NotificationDto;
+  meta: { unreadCount: number };
+}
 
 let server: TestServer;
 let adminCookie: string;
@@ -80,7 +102,7 @@ beforeAll(async () => {
     }),
   });
   expect(orderResponse.status).toBe(201);
-  const order = (await orderResponse.json() as any).data;
+  const order = (await readJson<DataBody<OrderDetailDto>>(orderResponse)).data;
   orderId = order.id;
   orderNo = order.orderNo;
 
@@ -88,15 +110,15 @@ beforeAll(async () => {
     method: 'POST',
     body: JSON.stringify({
       supplierId: supplier.id,
-      items: [{ orderItemId: order.items[0].id, partId: raw.id, quantity: 100, unitPriceCents: 252 }],
+      items: [{ orderItemId: order.items[0]!.id, partId: raw.id, quantity: 100, unitPriceCents: 252 }],
     }),
   });
   expect(purchaseResponse.status).toBe(201);
-  const purchase = (await purchaseResponse.json() as any).data;
+  const purchase = (await readJson<DataBody<PurchaseOrderDto>>(purchaseResponse)).data;
 
   const arrivalKey = `notify-arrival-${Date.now()}`;
   const arrivalResponse = await api(
-    `/purchase-items/${purchase.items[0].id}/arrivals`,
+    `/purchase-items/${purchase.items[0]!.id}/arrivals`,
     {
       method: 'POST',
       headers: { 'idempotency-key': arrivalKey },
@@ -105,11 +127,11 @@ beforeAll(async () => {
     logisticsCookie,
   );
   expect(arrivalResponse.status).toBe(201);
-  const arrival = (await arrivalResponse.json() as any).data;
+  const arrival = (await readJson<DataBody<ArrivalDto>>(arrivalResponse)).data;
   arrivalId = arrival.id;
 
   const replayResponse = await api(
-    `/purchase-items/${purchase.items[0].id}/arrivals`,
+    `/purchase-items/${purchase.items[0]!.id}/arrivals`,
     {
       method: 'POST',
       headers: { 'idempotency-key': arrivalKey },
@@ -118,7 +140,7 @@ beforeAll(async () => {
     logisticsCookie,
   );
   expect(replayResponse.status).toBe(201);
-  replayArrivalId = (await replayResponse.json() as any).data.id;
+  replayArrivalId = (await readJson<DataBody<ArrivalDto>>(replayResponse)).data.id;
 
   const notifications = await prisma.notification.findMany({
     where: { recipientId: adminId },
@@ -146,15 +168,15 @@ describe('T29 administrator notifications', () => {
 
     const response = await api(`/notifications?page=1&pageSize=50`);
     expect(response.status).toBe(200);
-    const body = await response.json() as any;
+    const body = await readJson<NotificationListBody>(response);
     expect(body.meta.total).toBe(3);
     expect(body.meta.unreadCount).toBe(3);
-    expect(body.data[0].type).toBe('ARRIVAL_RECORDED');
-    expect(body.data[0].title).toBe('采购到货已登记');
-    expect(body.data[0].orderNo).toBe(orderNo);
-    expect(body.data[0].orderId).toBe(orderId);
-    expect(body.data[0].readAt).toBeNull();
-    expect(body.data.every((row: any) => row.body.includes(orderNo))).toBe(true);
+    expect(body.data[0]!.type).toBe('ARRIVAL_RECORDED');
+    expect(body.data[0]!.title).toBe('采购到货已登记');
+    expect(body.data[0]!.orderNo).toBe(orderNo);
+    expect(body.data[0]!.orderId).toBe(orderId);
+    expect(body.data[0]!.readAt).toBeNull();
+    expect(body.data.every((row) => row.body.includes(orderNo))).toBe(true);
   });
 
   it('replays the same arrival without creating another event or notification', async () => {
@@ -165,14 +187,14 @@ describe('T29 administrator notifications', () => {
 
   it('marks read idempotently and keeps the unread count consistent', async () => {
     const countBefore = await api('/notifications/unread-count');
-    expect((await countBefore.json() as any).data.unreadCount).toBe(3);
+    expect((await readJson<DataBody<{ unreadCount: number }>>(countBefore)).data.unreadCount).toBe(3);
 
     const read = await api(`/notifications/${arrivalNotificationId}/read`, {
       method: 'POST',
       headers: { 'x-request-id': 't29-notification-read' },
     });
     expect(read.status).toBe(200);
-    const readBody = await read.json() as any;
+    const readBody = await readJson<NotificationReadBody>(read);
     expect(readBody.data.id).toBe(arrivalNotificationId);
     expect(readBody.data.readAt).not.toBeNull();
     expect(readBody.meta.unreadCount).toBe(2);
@@ -188,18 +210,18 @@ describe('T29 administrator notifications', () => {
 
     const secondRead = await api(`/notifications/${arrivalNotificationId}/read`, { method: 'POST' });
     expect(secondRead.status).toBe(200);
-    expect((await secondRead.json() as any).meta.unreadCount).toBe(2);
+    expect((await readJson<NotificationReadBody>(secondRead)).meta.unreadCount).toBe(2);
     expect(await prisma.auditLog.count({ where: { action: 'notification.read' } })).toBe(1);
 
     const unread = await api('/notifications?unreadOnly=true&pageSize=50');
-    const unreadBody = await unread.json() as any;
+    const unreadBody = await readJson<NotificationListBody>(unread);
     expect(unreadBody.meta.total).toBe(2);
     expect(unreadBody.meta.unreadCount).toBe(2);
-    expect(unreadBody.data.every((row: any) => row.readAt === null)).toBe(true);
+    expect(unreadBody.data.every((row) => row.readAt === null)).toBe(true);
 
     // Another administrator has their own unread state for the same event.
     const otherUnread = await api('/notifications/unread-count', {}, secondAdminCookie);
-    expect((await otherUnread.json() as any).data.unreadCount).toBe(3);
+    expect((await readJson<DataBody<{ unreadCount: number }>>(otherUnread)).data.unreadCount).toBe(3);
   });
 
   it('isolates recipients and rejects on-site roles', async () => {

@@ -3,6 +3,28 @@ import { prisma } from '../../src/common/db.js';
 import { seedIdentityData } from '../../src/auth/seed.js';
 import { SESSION_COOKIE_NAME, createSession } from '../../src/auth/session.js';
 import { resetDatabase, startTestServer, type TestServer } from './helper.js';
+import { readJson, type ApiErrorBody, type DataBody } from './http.js';
+import type {
+  InspectionDto,
+  OrderDto,
+  OrderStatusDto,
+  ProductionTaskDto,
+  PurchaseOrderDto,
+  ShipmentDto,
+  ShipmentSummaryDto,
+} from './contracts.js';
+
+interface ShipmentLimitErrorBody {
+  error: {
+    code: string;
+    message: string;
+    details: {
+      remainingPacked: number;
+      remainingOrdered: number;
+      availableQuantity: number;
+    };
+  };
+}
 
 let server: TestServer;
 let adminCookie: string;
@@ -85,7 +107,7 @@ async function createOrder(quantity = 100) {
     }),
   });
   expect(response.status).toBe(201);
-  return (await response.json() as any).data;
+  return (await readJson<DataBody<OrderDto>>(response)).data;
 }
 
 async function createReadyOrder(quantity = 100) {
@@ -95,14 +117,14 @@ async function createReadyOrder(quantity = 100) {
     body: JSON.stringify({
       supplierId,
       items: [
-        { orderItemId: order.items[0].id, partId: purchasePartId, quantity, unitPriceCents: 252 },
+        { orderItemId: order.items[0]!.id, partId: purchasePartId, quantity, unitPriceCents: 252 },
       ],
     }),
   });
   expect(purchaseResponse.status).toBe(201);
-  const purchase = (await purchaseResponse.json() as any).data;
+  const purchase = (await readJson<DataBody<PurchaseOrderDto>>(purchaseResponse)).data;
   const arrivalResponse = await api(
-    `/purchase-items/${purchase.items[0].id}/arrivals`,
+    `/purchase-items/${purchase.items[0]!.id}/arrivals`,
     {
       method: 'POST',
       headers: { 'idempotency-key': `ship-ready-${Date.now()}-${fixtureSequence}` },
@@ -111,7 +133,7 @@ async function createReadyOrder(quantity = 100) {
     logisticsCookie,
   );
   expect(arrivalResponse.status).toBe(201);
-  return { order, orderItemId: order.items[0].id as string };
+  return { order, orderItemId: order.items[0]!.id };
 }
 
 async function completedProduction(quantity = 100) {
@@ -128,7 +150,7 @@ async function completedProduction(quantity = 100) {
     }),
   });
   expect(taskResponse.status).toBe(201);
-  const task = (await taskResponse.json() as any).data;
+  const task = (await readJson<DataBody<ProductionTaskDto>>(taskResponse)).data;
   const feedback = await api(
     `/production-orders/${task.id}/feedbacks`,
     {
@@ -144,7 +166,7 @@ async function completedProduction(quantity = 100) {
     body: JSON.stringify({ productionOrderId: task.id, quantity }),
   });
   expect(inspectionResponse.status).toBe(201);
-  const inspection = (await inspectionResponse.json() as any).data;
+  const inspection = (await readJson<DataBody<InspectionDto>>(inspectionResponse)).data;
   const recorded = await api(
     `/inspections/${inspection.id}/results`,
     {
@@ -251,7 +273,7 @@ describe('shipping', () => {
 
     const early = await trigger(order.id);
     expect(early.status).toBe(409);
-    expect((await early.json() as any).error.code).toBe('ORDER_NOT_SHIPPABLE');
+    expect((await readJson<ApiErrorBody>(early)).error.code).toBe('ORDER_NOT_SHIPPABLE');
 
     const dispatched = await dispatchPacking(order.id);
     expect(dispatched.status).toBe(200);
@@ -259,11 +281,11 @@ describe('shipping', () => {
 
     const triggered = await trigger(order.id);
     expect(triggered.status).toBe(200);
-    expect((await triggered.json() as any).data.status).toBe('SHIPPING');
+    expect((await readJson<DataBody<OrderStatusDto>>(triggered)).data.status).toBe('SHIPPING');
 
     const again = await trigger(order.id);
     expect(again.status).toBe(409);
-    expect((await again.json() as any).error.code).toBe('SHIPMENT_ALREADY_TRIGGERED');
+    expect((await readJson<ApiErrorBody>(again)).error.code).toBe('SHIPMENT_ALREADY_TRIGGERED');
 
     expect(
       await prisma.auditLog.count({ where: { action: 'shipment.trigger', resourceId: order.id } }),
@@ -275,7 +297,7 @@ describe('shipping', () => {
 
     const early = await ship(order.id, 10);
     expect(early.status).toBe(409);
-    expect((await early.json() as any).error.code).toBe('SHIPMENT_NOT_TRIGGERED');
+    expect((await readJson<ApiErrorBody>(early)).error.code).toBe('SHIPMENT_NOT_TRIGGERED');
   });
 
   it('ships the full packed quantity once and completes the order', async () => {
@@ -284,7 +306,7 @@ describe('shipping', () => {
 
     const response = await ship(order.id, 100, 'ship-full');
     expect(response.status).toBe(201);
-    const body = (await response.json() as any).data;
+    const body = (await readJson<DataBody<ShipmentDto>>(response)).data;
     expect(body.shippedQuantity).toBe(100);
     expect(body.orderStatus).toBe('COMPLETED');
 
@@ -292,7 +314,7 @@ describe('shipping', () => {
     expect(persisted.status).toBe('COMPLETED');
 
     const queue = await api('/tablet/logistics/queue', {}, logisticsCookie);
-    expect((await queue.json() as any).data).toHaveLength(0);
+    expect((await readJson<DataBody<ShipmentDto[]>>(queue)).data).toHaveLength(0);
 
     expect(
       await prisma.auditLog.count({ where: { action: 'shipment.create' } }),
@@ -308,7 +330,7 @@ describe('shipping', () => {
 
     const over = await ship(order.id, 101, 'ship-over');
     expect(over.status).toBe(409);
-    const overBody = (await over.json() as any).error;
+    const overBody = (await readJson<ShipmentLimitErrorBody>(over)).error;
     expect(overBody.code).toBe('SHIPMENT_EXCEEDS_REMAINING');
     expect(overBody.details.remainingPacked).toBe(100);
     expect(overBody.details.remainingOrdered).toBe(100);
@@ -318,11 +340,11 @@ describe('shipping', () => {
 
     const overSecond = await ship(order.id, 41, 'ship-41');
     expect(overSecond.status).toBe(409);
-    expect((await overSecond.json() as any).error.details.availableQuantity).toBe(40);
+    expect((await readJson<ShipmentLimitErrorBody>(overSecond)).error.details.availableQuantity).toBe(40);
 
     const second = await ship(order.id, 40, 'ship-40');
     expect(second.status).toBe(201);
-    expect((await second.json() as any).data.orderStatus).toBe('COMPLETED');
+    expect((await readJson<DataBody<ShipmentDto>>(second)).data.orderStatus).toBe('COMPLETED');
   });
 
   it('replays the same key without adding quantity and rejects new keys after completion', async () => {
@@ -331,12 +353,12 @@ describe('shipping', () => {
 
     const first = await ship(order.id, 100, 'ship-replay');
     expect(first.status).toBe(201);
-    const firstBody = (await first.json() as any).data;
+    const firstBody = (await readJson<DataBody<ShipmentDto>>(first)).data;
 
     const replay = await ship(order.id, 100, 'ship-replay');
     expect(replay.status).toBe(201);
     expect(replay.headers.get('idempotency-replayed')).toBe('true');
-    const replayBody = (await replay.json() as any).data;
+    const replayBody = (await readJson<DataBody<ShipmentDto>>(replay)).data;
     expect(replayBody.id).toBe(firstBody.id);
     expect(replayBody.shippedQuantity).toBe(100);
 
@@ -344,7 +366,7 @@ describe('shipping', () => {
 
     const afterComplete = await ship(order.id, 1, 'ship-after-complete');
     expect(afterComplete.status).toBe(409);
-    expect((await afterComplete.json() as any).error.code).toBe('ORDER_ALREADY_COMPLETED');
+    expect((await readJson<ApiErrorBody>(afterComplete)).error.code).toBe('ORDER_ALREADY_COMPLETED');
   });
 
   it('allows only one of two concurrent different-key shipments to pass the gate', async () => {
@@ -360,7 +382,7 @@ describe('shipping', () => {
     expect(await prisma.shipment.count({ where: { orderId: order.id } })).toBe(1);
 
     const remaining = await api(`/orders/${order.id}/shipment-summary`, {}, logisticsCookie);
-    const summary = (await remaining.json() as any).data;
+    const summary = (await readJson<DataBody<ShipmentSummaryDto>>(remaining)).data;
     expect(summary.shippedQuantity).toBe(60);
     expect(summary.remainingQuantity).toBe(40);
   });
@@ -375,7 +397,7 @@ describe('shipping', () => {
       logisticsCookie,
     );
     expect(missingKey.status).toBe(400);
-    expect((await missingKey.json() as any).error.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
+    expect((await readJson<ApiErrorBody>(missingKey)).error.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
 
     for (const quantity of [0, -1, 1.5, '10']) {
       const response = await ship(order.id, quantity as number, `ship-invalid-${String(quantity)}`);
@@ -408,7 +430,7 @@ describe('shipping', () => {
       prisma.shipment.create({
         data: {
           orderId: order.id,
-          orderItemId: order.items[0].id,
+          orderItemId: order.items[0]!.id,
           quantity: 0,
           shippedById: logistics.id,
         },
