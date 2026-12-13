@@ -106,7 +106,8 @@ describe('POST /orders', () => {
       where: { action: 'order.create', resourceId: order.id },
     });
     expect(audit.result).toBe('SUCCESS');
-    expect((audit.after as any).orderNo).toBe(order.orderNo);
+    const after = audit.after as { orderNo?: string } | null;
+    expect(after?.orderNo).toBe(order.orderNo);
   });
 
   it('rejects zero, negative and fractional quantities and bad prices without writing', async () => {
@@ -190,22 +191,22 @@ describe('order reads', () => {
 
     const first = await api('/orders?page=1&pageSize=2');
     expect(first.status).toBe(200);
-    const firstBody = (await first.json() as any) as any;
+    const firstBody = (await first.json() as any);
     expect(firstBody.pagination).toMatchObject({ page: 1, pageSize: 2, total: 3, totalPages: 2 });
     expect(firstBody.data).toHaveLength(2);
     expect(firstBody.data[0].createdAt >= firstBody.data[1].createdAt).toBe(true);
 
     const second = await api('/orders?page=2&pageSize=2');
-    const secondBody = (await second.json() as any) as any;
+    const secondBody = (await second.json() as any);
     expect(secondBody.data).toHaveLength(1);
     const ids = new Set([...firstBody.data, ...secondBody.data].map((row: any) => row.id));
     expect(ids.size).toBe(3);
 
     const search = await api('/orders?search=订单客户');
-    expect(((await search.json() as any) as any).pagination.total).toBe(3);
+    expect(((await search.json() as any)).pagination.total).toBe(3);
 
     const completed = await api('/orders?status=COMPLETED');
-    const completedBody = ((await completed.json() as any) as any);
+    const completedBody = ((await completed.json() as any));
     expect(completedBody.pagination.total).toBe(0);
     expect(completedBody.data).toEqual([]);
   });
@@ -214,11 +215,11 @@ describe('order reads', () => {
     const order = await createOrder();
     const detail = await api(`/orders/${order.id}`);
     expect(detail.status).toBe(200);
-    const detailBody = ((await detail.json() as any) as any).data;
+    const detailBody = ((await detail.json() as any)).data;
     expect(detailBody.createdBy).toMatchObject({ email: 'admin@factory.local' });
 
     const summary = await api(`/orders/${order.id}/operation-summary`);
-    const summaryBody = ((await summary.json() as any) as any).data;
+    const summaryBody = ((await summary.json() as any)).data;
     expect(summaryBody).toMatchObject({
       orderId: order.id,
       status: 'PENDING_PURCHASE',

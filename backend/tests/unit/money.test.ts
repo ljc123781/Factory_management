@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MAX_LINE_QUANTITY,
+  MAX_UNIT_PRICE_CENTS,
+  MoneyRangeError,
   formatCents,
   formatYuan,
   grossMarginBp,
   multiplyCents,
+  sumCents,
   yuanToCents,
 } from '../../src/common/money.js';
 
@@ -59,6 +63,18 @@ describe('arithmetic', () => {
     expect(() => multiplyCents(100, -1)).toThrow();
     expect(() => multiplyCents(100, 1.5)).toThrow();
     expect(() => multiplyCents(Number.MAX_SAFE_INTEGER, 2)).toThrow();
+  });
+
+  it('sums cents with safe-integer checks', () => {
+    expect(sumCents([100, 250, 0])).toBe(350);
+    expect(sumCents([])).toBe(0);
+    expect(() => sumCents([Number.MAX_SAFE_INTEGER, 1])).toThrow(MoneyRangeError);
+  });
+
+  it('keeps the validated quantity and price ceilings safe when multiplied', () => {
+    const total = multiplyCents(MAX_UNIT_PRICE_CENTS, MAX_LINE_QUANTITY);
+    expect(Number.isSafeInteger(total)).toBe(true);
+    expect(total).toBeLessThanOrEqual(Number.MAX_SAFE_INTEGER);
   });
 
   it('computes gross margin in basis points', () => {

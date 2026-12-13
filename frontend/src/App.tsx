@@ -1,29 +1,38 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import AdminLayout from './app/AdminLayout';
 import TabletLayout from './app/TabletLayout';
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards';
-import DashboardPage from './pages/admin/DashboardPage';
-import ExceptionsPage from './pages/admin/ExceptionsPage';
-import InventoryPage from './pages/admin/InventoryPage';
-import MasterDataPage from './pages/admin/MasterDataPage';
-import NotificationsPage from './pages/admin/NotificationsPage';
-import OrderCreatePage from './pages/admin/OrderCreatePage';
-import OrderDetailPage from './pages/admin/OrderDetailPage';
-import OrdersPage from './pages/admin/OrdersPage';
-import PurchaseCreatePage from './pages/admin/PurchaseCreatePage';
-import PurchaseDetailPage from './pages/admin/PurchaseDetailPage';
 import LoginPage from './pages/LoginPage';
-import LogisticsPage from './pages/tablet/LogisticsPage';
-import ShippingPage from './pages/tablet/ShippingPage';
-import PackingPage from './pages/tablet/PackingPage';
-import ProductionPage from './pages/tablet/ProductionPage';
-import QcPage from './pages/tablet/QcPage';
-import TabletExceptionsPage from './pages/tablet/ExceptionsPage';
+
+const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
+const ExceptionsPage = lazy(() => import('./pages/admin/ExceptionsPage'));
+const InventoryPage = lazy(() => import('./pages/admin/InventoryPage'));
+const MasterDataPage = lazy(() => import('./pages/admin/MasterDataPage'));
+const NotificationsPage = lazy(() => import('./pages/admin/NotificationsPage'));
+const OrderCreatePage = lazy(() => import('./pages/admin/OrderCreatePage'));
+const OrderDetailPage = lazy(() => import('./pages/admin/OrderDetailPage'));
+const OrdersPage = lazy(() => import('./pages/admin/OrdersPage'));
+const PurchaseCreatePage = lazy(() => import('./pages/admin/PurchaseCreatePage'));
+const PurchaseDetailPage = lazy(() => import('./pages/admin/PurchaseDetailPage'));
+const LogisticsPage = lazy(() => import('./pages/tablet/LogisticsPage'));
+const ShippingPage = lazy(() => import('./pages/tablet/ShippingPage'));
+const PackingPage = lazy(() => import('./pages/tablet/PackingPage'));
+const ProductionPage = lazy(() => import('./pages/tablet/ProductionPage'));
+const QcPage = lazy(() => import('./pages/tablet/QcPage'));
+const TabletExceptionsPage = lazy(() => import('./pages/tablet/ExceptionsPage'));
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
+    <Suspense
+      fallback={
+        <div style={{ padding: 48, color: '#666' }} role="status">
+          页面加载中…
+        </div>
+      }
+    >
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
 
       <Route element={<RequireAuth />}>
         <Route path="/" element={<RoleHomeRedirect />} />
@@ -102,6 +111,7 @@ export default function App() {
 
         <Route path="*" element={<RoleHomeRedirect />} />
       </Route>
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

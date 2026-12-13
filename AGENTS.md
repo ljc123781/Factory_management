@@ -5,9 +5,9 @@
 ## 先读什么
 
 1. `tasks/plan.md`：27 天范围、技术与排期（F 全部不选做）。
-2. `docs/api-contract.md`、`docs/data-dictionary.md`、`docs/state-and-quantity.md`、`docs/permissions.md`：当前设计合同。
+2. `docs/api-contract.md`、`docs/data-dictionary.md`、`docs/permissions.md`、`docs/operations.md`：当前设计合同与运行约束。
 3. `docs/feature-status.md`：实际完成度；**不要把它当计划**。
-4. 源码：`backend/src/modules/<module>/`，前端 `frontend/src/pages/`。
+4. 源码：`backend/src/routes/`、`backend/src/auth/`、`backend/src/orders/`；前端 `frontend/src/pages/`。
 
 ## 允许与禁止
 

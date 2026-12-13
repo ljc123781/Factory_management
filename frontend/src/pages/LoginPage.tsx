@@ -16,7 +16,9 @@ const DEMO_ACCOUNTS: Array<{ role: Role; email: string; note: string }> = [
   { role: 'PACKAGING', email: 'pack@factory.local', note: '包装部' },
 ];
 
-const DEMO_PASSWORD = 'Factory123!';
+// Demo shortcuts are opt-in at build time. Production builds do not render
+// account emails or pre-fill credentials.
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 
 export default function LoginPage() {
   const { user, isLoading, login } = useAuth();
@@ -58,30 +60,36 @@ export default function LoginPage() {
                 订单、采购、到货、生产、质检、包装、发货在同一套数据上流转。
               </Typography.Paragraph>
             </div>
-            <div>
-              <Typography.Text style={{ color: 'rgba(255,255,255,.65)' }}>演示账号（密码均为 {DEMO_PASSWORD}）</Typography.Text>
-              <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
-                {DEMO_ACCOUNTS.map((account) => (
-                  <button
-                    key={account.email}
-                    type="button"
-                    className="demo-account"
-                    onClick={() => {
-                      form.setFieldsValue({ email: account.email, password: DEMO_PASSWORD });
-                      setError(null);
-                    }}
-                  >
-                    <span>
-                      <Tag color="blue" style={{ marginInlineEnd: 8 }}>
-                        {ROLE_LABELS[account.role]}
-                      </Tag>
-                      {account.email}
-                    </span>
-                    <span style={{ color: 'rgba(255,255,255,.55)', fontSize: 12 }}>{account.note}</span>
-                  </button>
-                ))}
+            {DEMO_MODE ? (
+              <div>
+                <Typography.Text style={{ color: 'rgba(255,255,255,.65)' }}>
+                  演示账号（密码见 README；仅演示构建显示）
+                </Typography.Text>
+                <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
+                  {DEMO_ACCOUNTS.map((account) => (
+                    <button
+                      key={account.email}
+                      type="button"
+                      className="demo-account"
+                      onClick={() => {
+                        form.setFieldsValue({ email: account.email });
+                        setError(null);
+                      }}
+                    >
+                      <span>
+                        <Tag color="blue" style={{ marginInlineEnd: 8 }}>
+                          {ROLE_LABELS[account.role]}
+                        </Tag>
+                        {account.email}
+                      </span>
+                      <span style={{ color: 'rgba(255,255,255,.55)', fontSize: 12 }}>{account.note}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div />
+            )}
           </section>
 
           <section className="login-form">
@@ -98,7 +106,7 @@ export default function LoginPage() {
               form={form}
               layout="vertical"
               requiredMark={false}
-              initialValues={{ email: 'admin@factory.local', password: DEMO_PASSWORD }}
+              initialValues={DEMO_MODE ? { email: 'admin@factory.local' } : undefined}
               onFinish={handleSubmit}
             >
               <Form.Item

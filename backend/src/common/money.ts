@@ -8,9 +8,28 @@
 
 const YUAN_PATTERN = /^([+-]?)(\d+)(?:\.(\d{1,2}))?$/;
 
+/** PostgreSQL/Prisma `Int` is signed 32-bit. */
+export const DB_INT_MAX = 2_147_483_647;
+
+/**
+ * A line quantity is capped at one million pieces. Combined with the 32-bit
+ * price ceiling below this keeps `quantity * unitPriceCents` inside
+ * Number.MAX_SAFE_INTEGER (1e6 * 2,147,483,647 < 9e15).
+ */
+export const MAX_LINE_QUANTITY = 1_000_000;
+
+export const MAX_UNIT_PRICE_CENTS = DB_INT_MAX;
+
+export class MoneyRangeError extends RangeError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MoneyRangeError';
+  }
+}
+
 export function assertIntegerCents(value: number, label = 'cents'): void {
   if (!Number.isSafeInteger(value)) {
-    throw new RangeError(`${label} must be a safe integer number of cents`);
+    throw new MoneyRangeError(`${label} must be a safe integer number of cents`);
   }
 }
 
@@ -40,7 +59,7 @@ export function yuanToCents(input: string | number): number {
 
   const cents = Number(integerPart) * 100 + Number(fractionPart.padEnd(2, '0'));
   if (!Number.isSafeInteger(cents)) {
-    throw new RangeError('amount is too large to represent as integer cents');
+    throw new MoneyRangeError('amount is too large to represent as integer cents');
   }
 
   return sign === '-' ? -cents : cents;
@@ -66,11 +85,22 @@ export function formatYuan(cents: number): string {
 export function multiplyCents(unitCents: number, quantity: number): number {
   assertIntegerCents(unitCents);
   if (!Number.isSafeInteger(quantity) || quantity < 0) {
-    throw new RangeError('quantity must be a non-negative integer');
+    throw new MoneyRangeError('quantity must be a non-negative integer');
   }
   const total = unitCents * quantity;
   if (!Number.isSafeInteger(total)) {
-    throw new RangeError('amount is too large to represent as integer cents');
+    throw new MoneyRangeError('amount is too large to represent as integer cents');
+  }
+  return total;
+}
+
+/** Sum integer cents, rejecting any intermediate value outside the safe range. */
+export function sumCents(values: readonly number[], label = 'amount'): number {
+  let total = 0;
+  for (const value of values) {
+    assertIntegerCents(value, label);
+    total += value;
+    assertIntegerCents(total, label);
   }
   return total;
 }

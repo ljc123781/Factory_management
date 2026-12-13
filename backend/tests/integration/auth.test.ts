@@ -39,7 +39,7 @@ async function login(email: string, password = DEFAULT_SEED_PASSWORD): Promise<L
   const setCookie = response.headers.getSetCookie().join('\n');
   return {
     response,
-    body: (await response.json()) as LoginResult['body'],
+    body: (await response.json() as any) as LoginResult['body'],
     setCookie,
     cookie: setCookie.split(';')[0] ?? '',
   };
@@ -63,6 +63,9 @@ describe('POST /api/v1/auth/login', () => {
     expect(setCookie).toContain('SameSite=Lax');
     expect(setCookie).toContain('Path=/');
     expect(setCookie).toMatch(/Max-Age=\d+/);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('x-frame-options')).toBe('DENY');
+    expect(response.headers.get('content-security-policy')).toContain("default-src 'none'");
   });
 
   it('stores only the SHA-256 hash of the session token', async () => {
@@ -121,6 +124,20 @@ describe('POST /api/v1/auth/login', () => {
     expect(body.error?.code).toBe('ACCOUNT_MISCONFIGURED');
   });
 
+  it('rate limits repeated failed logins without locking the account', async () => {
+    const email = 'ratelimit@factory.local';
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const failed = await login(email, 'not-the-password');
+      expect(failed.response.status).toBe(401);
+    }
+
+    const blocked = await login(email, 'not-the-password');
+    expect(blocked.response.status).toBe(429);
+    expect(blocked.body.error?.code).toBe('LOGIN_RATE_LIMITED');
+    expect(Number(blocked.response.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(blocked.setCookie).toBe('');
+  });
+
   it('validates the request body', async () => {
     const missing = await fetch(`${server.baseUrl}/api/v1/auth/login`, {
       method: 'POST',
@@ -128,7 +145,7 @@ describe('POST /api/v1/auth/login', () => {
       body: JSON.stringify({ email: 'admin@factory.local' }),
     });
     expect(missing.status).toBe(400);
-    expect(((await missing.json()) as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
+    expect(((await missing.json() as any) as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
 
     const invalidEmail = await login('not-an-email');
     expect(invalidEmail.response.status).toBe(400);
@@ -141,7 +158,7 @@ describe('GET /api/v1/auth/me', () => {
     const response = await me(cookie);
 
     expect(response.status).toBe(200);
-    const payload = (await response.json()) as { user: { id: string; email: string; role: string } };
+    const payload = (await response.json() as any) as { user: { id: string; email: string; role: string } };
     expect(payload.user.id).toBe(body.user?.id);
     expect(payload.user).toMatchObject({ email: 'pro-a@factory.local', role: 'PRODUCTION' });
   });
@@ -149,7 +166,7 @@ describe('GET /api/v1/auth/me', () => {
   it('returns 401 without a cookie', async () => {
     const response = await me();
     expect(response.status).toBe(401);
-    expect(((await response.json()) as { error: { code: string } }).error.code).toBe('UNAUTHENTICATED');
+    expect(((await response.json() as any) as { error: { code: string } }).error.code).toBe('UNAUTHENTICATED');
   });
 
   it('reads role and active flag from the database on every request', async () => {
@@ -160,7 +177,7 @@ describe('GET /api/v1/auth/me', () => {
       data: { name: '包装专员（已改名）' },
     });
     const renamed = await me(cookie);
-    expect(((await renamed.json()) as { user: { name: string } }).user.name).toBe('包装专员（已改名）');
+    expect(((await renamed.json() as any) as { user: { name: string } }).user.name).toBe('包装专员（已改名）');
 
     await prisma.adminUser.update({
       where: { email: 'pack@factory.local' },

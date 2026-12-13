@@ -47,7 +47,7 @@ async function createCustomer(overrides: Record<string, unknown> = {}) {
     body: JSON.stringify({ code: 'C-001', name: '华东机械', contactName: '王经理', phone: '13800000001', ...overrides }),
   });
   expect(response.status).toBe(201);
-  return (await response.json() as any as any).data as { id: string; code: string; name: string; active: boolean };
+  return (await response.json() as any).data as { id: string; code: string; name: string; active: boolean };
 }
 
 describe('master data authorization', () => {
@@ -59,7 +59,7 @@ describe('master data authorization', () => {
   it('rejects non-admin roles with 403 even for reads', async () => {
     const response = await api('/customers', {}, qcCookie);
     expect(response.status).toBe(403);
-    expect((await response.json() as any as any).error.code).toBe('FORBIDDEN');
+    expect((await response.json() as any).error.code).toBe('FORBIDDEN');
   });
 });
 
@@ -118,7 +118,7 @@ describe('customers', () => {
       body: JSON.stringify({ name: '华东机械集团' }),
     });
     expect(response.status).toBe(200);
-    expect((await response.json() as any as any).data.name).toBe('华东机械集团');
+    expect((await response.json() as any).data.name).toBe('华东机械集团');
 
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'customer.update', resourceId: customer.id } });
     expect((audit.before as { name: string }).name).toBe('华东机械');
@@ -154,7 +154,7 @@ describe('customers', () => {
       body: JSON.stringify({ name: '新名字' }),
     });
     expect(response.status).toBe(409);
-    expect((await response.json() as any as any).error.code).toBe('MASTER_DATA_INACTIVE');
+    expect((await response.json() as any).error.code).toBe('MASTER_DATA_INACTIVE');
   });
 
   it('validates input and pagination bounds', async () => {
@@ -260,7 +260,7 @@ describe('departments', () => {
     const department = await prisma.department.findUniqueOrThrow({ where: { code: 'PROD-A' } });
     const response = await api(`/departments/${department.id}`, { method: 'DELETE' });
     expect(response.status).toBe(409);
-    const body = await response.json() as any as any;
+    const body = await response.json() as any;
     expect(body.error.code).toBe('DEPARTMENT_IN_USE');
     expect(body.error.details).toMatchObject({ employees: 2, users: 1 });
   });
@@ -297,7 +297,7 @@ describe('employees', () => {
       }),
     });
     expect(response.status).toBe(201);
-    const employee = (await response.json() as any as any).data;
+    const employee = (await response.json() as any).data;
     expect(employee.department).toMatchObject({ code: 'PROD-A', category: 'PRODUCTION' });
   });
 
@@ -307,7 +307,7 @@ describe('employees', () => {
       body: JSON.stringify({ employeeNo: 'EMP-PA-001', name: '重复工号', departmentId: proADepartmentId }),
     });
     expect(response.status).toBe(409);
-    expect((await response.json() as any as any).error.code).toBe('DUPLICATE_EMPLOYEE_NO');
+    expect((await response.json() as any).error.code).toBe('DUPLICATE_EMPLOYEE_NO');
   });
 
   it('filters by department and deactivates without deleting the row', async () => {

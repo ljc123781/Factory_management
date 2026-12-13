@@ -109,6 +109,14 @@ Vite 已把 `/api` 代理到后端，开发期不需要额外 CORS 配置。
 
 登录页已可用：匿名访问受保护路径会跳转 `/login`，登录后按角色进入管理端或现场端；退出会撤销服务端会话并清空前端查询缓存。登录接口为 `POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/me`；角色/部门授权与字段裁剪规则见 `docs/permissions.md`。
 
+### 安全与限额
+
+- 登录失败按 `IP + 邮箱` 计数：15 分钟内 5 次失败后返回 `429 LOGIN_RATE_LIMITED` 并带 `Retry-After`，不是永久锁号；成功登录清除计数。
+- 所有响应附带 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Permissions-Policy` 与 `Content-Security-Policy: default-src 'none'`；生产环境额外发送 HSTS。
+- 跨域默认关闭；仅在需要独立前端源时设置 `CORS_ORIGINS`（逗号分隔），不要使用 `*`。
+- 金额与数量在 API、Zod 与金额工具三层限幅：单行数量上限 `1,000,000`，单价上限 32 位整数；乘法/汇总超出安全范围返回 `400 AMOUNT_OVERFLOW`，不会写入数据库。
+- 登录页仅在 `VITE_DEMO_MODE=true` 的演示构建中展示合成账号邮箱；默认构建不展示账号列表、不预填密码。
+
 ## 验证
 
 一条命令跑完当前所有可自动检查项（环境、数据库、迁移、密钥、类型、测试、构建；服务运行时再查 health/ready/代理）：

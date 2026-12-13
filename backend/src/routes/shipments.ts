@@ -8,6 +8,7 @@ import { runIdempotent } from '../common/idempotency.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
 import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
+import { assertTransition } from '../orders/state.js';
 
 /**
  * Shipping (R11 M).
@@ -152,6 +153,7 @@ export const shipmentRoutes: FastifyPluginAsync = async (app) => {
           throw conflict('ORDER_ALREADY_COMPLETED', '订单应交数量已全部发完');
         }
 
+        assertTransition(order.status, 'SHIPPING');
         await tx.order.update({ where: { id }, data: { status: 'SHIPPING' } });
         await writeAudit(tx, {
           actorId: actor.id,
@@ -331,6 +333,7 @@ export const shipmentRoutes: FastifyPluginAsync = async (app) => {
           const shippedQuantity = sum.shippedQuantity + shipment.quantity;
           const orderStatus = shippedQuantity >= sum.orderedQuantity ? 'COMPLETED' : 'SHIPPING';
           if (orderStatus === 'COMPLETED') {
+            assertTransition(order.status, 'COMPLETED');
             await tx.order.update({ where: { id: order.id }, data: { status: 'COMPLETED' } });
             await writeAudit(tx, {
               actorId: actor.id,

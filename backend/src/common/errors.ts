@@ -1,5 +1,6 @@
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
+import { MoneyRangeError } from './money.js';
 
 export class AppError extends Error {
   constructor(
@@ -56,6 +57,12 @@ export function registerErrorHandler(app: FastifyInstance): void {
 
     if (error instanceof AppError) {
       return reply.code(error.statusCode).send(errorPayload(error.code, error.message, requestId, error.details));
+    }
+
+    if (error instanceof MoneyRangeError) {
+      return reply
+        .code(400)
+        .send(errorPayload('AMOUNT_OVERFLOW', '金额或数量超出安全范围，请拆分业务单据', requestId));
     }
 
     // Fastify's own client errors (bad JSON, payload too large, etc.).

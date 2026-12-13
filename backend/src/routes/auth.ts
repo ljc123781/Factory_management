@@ -7,6 +7,12 @@ import { writeAudit } from '../common/audit.js';
 import { verifyPassword } from '../auth/password.js';
 import { departmentMatchesRole } from '../auth/policy.js';
 import {
+  clearLoginFailures,
+  loginThrottleKey,
+  recordLoginFailure,
+  retryAfterSeconds,
+} from '../auth/login-throttle.js';
+import {
   SESSION_COOKIE_NAME,
   clearSessionCookie,
   createSession,
@@ -52,6 +58,12 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     reply.header('cache-control', 'no-store');
     const { email, password } = loginSchema.parse(request.body);
     const normalizedEmail = email.toLowerCase();
+    const throttleKey = loginThrottleKey(request.ip, normalizedEmail);
+    const retryAfter = retryAfterSeconds(throttleKey);
+    if (retryAfter > 0) {
+      reply.header('retry-after', String(retryAfter));
+      throw new AppError('LOGIN_RATE_LIMITED', 429, '登录尝试过多，请稍后再试', { retryAfterSeconds: retryAfter });
+    }
 
     const user = await prisma.adminUser.findUnique({
       where: { email: normalizedEmail },
@@ -60,12 +72,14 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
     if (!user) {
       await verifyPassword(password, DUMMY_PASSWORD_HASH);
+      recordLoginFailure(throttleKey);
       request.log.warn({ requestId: request.id }, 'login failed: unknown account');
       throw invalidCredentials();
     }
 
     const passwordOk = await verifyPassword(password, user.passwordHash);
     if (!passwordOk || !user.active) {
+      recordLoginFailure(throttleKey);
       request.log.warn({ requestId: request.id, userId: user.id }, 'login failed: bad password or inactive account');
       throw invalidCredentials();
     }
@@ -76,6 +90,9 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       request.log.error({ requestId: request.id, userId: user.id }, 'login refused: role/department mismatch');
       throw new AppError('ACCOUNT_MISCONFIGURED', 403, '账号配置异常，请联系管理员');
     }
+
+    // A successful login clears the failure window for this ip/email pair.
+    clearLoginFailures(throttleKey);
 
     // Opportunistic cleanup keeps the table bounded without a background job.
     await prisma.session.deleteMany({ where: { userId: user.id, expiresAt: { lt: new Date() } } });

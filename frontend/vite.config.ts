@@ -29,4 +29,20 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          const antdModule = id.match(/node_modules[\\/]antd[\\/]es[\\/]([^\\/]+)/u);
+          if (antdModule?.[1]) return `antd-${antdModule[1]}`;
+          if (id.includes('/@ant-design/') || id.includes('/rc-')) return 'antd-support';
+          if (id.includes('/@tanstack/')) return 'query';
+          if (id.includes('/react-router')) return 'router';
+          if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) return 'react';
+          return 'vendor';
+        },
+      },
+    },
+  },
 });

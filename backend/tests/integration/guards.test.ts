@@ -108,7 +108,7 @@ describe('authentication guard', () => {
   it('rejects an anonymous request with 401 and the standard error body', async () => {
     const response = await get('/test/me');
     expect(response.status).toBe(401);
-    const body = (await response.json()) as { error: { code: string }; requestId: string };
+    const body = (await response.json() as any) as { error: { code: string }; requestId: string };
     expect(body.error.code).toBe('UNAUTHENTICATED');
     expect(body.requestId).toBeTruthy();
   });
@@ -117,7 +117,7 @@ describe('authentication guard', () => {
     const cookie = await cookieFor('pro-a@factory.local');
     const response = await get('/test/me', cookie);
     expect(response.status).toBe(200);
-    const body = (await response.json()) as { user: { email: string; role: string; department: { code: string } } };
+    const body = (await response.json() as any) as { user: { email: string; role: string; department: { code: string } } };
     expect(body.user).toMatchObject({ email: 'pro-a@factory.local', role: 'PRODUCTION' });
     expect(body.user.department.code).toBe('PROD-A');
     expect(JSON.stringify(body)).not.toContain('passwordHash');
@@ -134,7 +134,7 @@ describe('role guard', () => {
     const cookie = await cookieFor('qc@factory.local');
     const response = await get('/test/admin', cookie);
     expect(response.status).toBe(403);
-    expect(((await response.json()) as { error: { code: string } }).error.code).toBe('FORBIDDEN');
+    expect(((await response.json() as any) as { error: { code: string } }).error.code).toBe('FORBIDDEN');
   });
 
   it('allows the administrator', async () => {
@@ -169,7 +169,7 @@ describe('department object guard', () => {
     const cookie = await cookieFor('pro-a@factory.local');
     const response = await get(`/test/tasks/${proA.id}`, cookie);
     expect(response.status).toBe(200);
-    expect(((await response.json()) as { departmentId: string }).departmentId).toBe(proA.id);
+    expect(((await response.json() as any) as { departmentId: string }).departmentId).toBe(proA.id);
   });
 
   it('forbids PRO-A from reading a PRO-B task', async () => {
@@ -177,7 +177,7 @@ describe('department object guard', () => {
     const cookie = await cookieFor('pro-a@factory.local');
     const response = await get(`/test/tasks/${proB.id}`, cookie);
     expect(response.status).toBe(403);
-    expect(((await response.json()) as { error: { code: string } }).error.code).toBe('FORBIDDEN');
+    expect(((await response.json() as any) as { error: { code: string } }).error.code).toBe('FORBIDDEN');
   });
 
   it('forbids QC and logistics from production department resources', async () => {
@@ -215,7 +215,7 @@ describe('field projection over HTTP', () => {
 
   it('shows the process price to production but not purchase/sale/profit', async () => {
     const cookie = await cookieFor('pro-a@factory.local');
-    const body = (await (await get('/test/task-preview', cookie)).json()) as Record<string, unknown>;
+    const body = (await (await get('/test/task-preview', cookie)).json() as any) as Record<string, unknown>;
     expect(body.processPriceCents).toBe(120);
     expect(body).not.toHaveProperty('purchasePriceCents');
     expect(body).not.toHaveProperty('salePriceCents');
@@ -225,7 +225,7 @@ describe('field projection over HTTP', () => {
 
   it('keeps the administrator cost fields while still allowing an allowlist', async () => {
     const cookie = await cookieFor('admin@factory.local');
-    const body = (await (await get('/test/task-preview', cookie)).json()) as Record<string, unknown>;
+    const body = (await (await get('/test/task-preview', cookie)).json() as any) as Record<string, unknown>;
     expect(body.purchasePriceCents).toBe(25200);
     expect(body.salePriceCents).toBe(125000);
     expect(body.profitCents).toBe(87800);

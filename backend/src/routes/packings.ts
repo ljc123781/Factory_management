@@ -8,6 +8,7 @@ import { runIdempotent } from '../common/idempotency.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
 import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
+import { assertTransition } from '../orders/state.js';
 
 /**
  * Packing (R10 M).
@@ -140,6 +141,7 @@ export const packingRoutes: FastifyPluginAsync = async (app) => {
           throw conflict('PACKING_ALREADY_DISPATCHED', '包装任务已下发');
         }
 
+        assertTransition(order.status, 'PACKING');
         await tx.order.update({ where: { id }, data: { status: 'PACKING' } });
         await writeAudit(tx, {
           actorId: actor.id,

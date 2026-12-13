@@ -4,10 +4,17 @@ import { z } from 'zod';
 import { writeAudit } from '../common/audit.js';
 import { prisma } from '../common/db.js';
 import { AppError, badRequest, conflict, notFound } from '../common/errors.js';
+import {
+  MAX_LINE_QUANTITY,
+  MAX_UNIT_PRICE_CENTS,
+  multiplyCents,
+  sumCents,
+} from '../common/money.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
 import { nextPurchaseNo } from '../purchases/purchase-number.js';
 import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
+import { assertTransition } from '../orders/state.js';
 
 /**
  * Purchase order APIs (R04 M).
@@ -35,12 +42,12 @@ const createPurchaseSchema = z
               .number()
               .int('采购数量必须为整数')
               .positive('采购数量必须大于 0')
-              .max(1_000_000_000),
+              .max(MAX_LINE_QUANTITY, `采购数量不能超过 ${MAX_LINE_QUANTITY}`),
             unitPriceCents: z
               .number()
               .int('采购单价必须为整数分')
               .min(0, '采购单价不能为负数')
-              .max(1_000_000_000_000),
+              .max(MAX_UNIT_PRICE_CENTS, `采购单价不能超过 ${MAX_UNIT_PRICE_CENTS} 分`),
           })
           .strict(),
       )
@@ -78,7 +85,7 @@ function serializePurchase(purchase: PurchaseWithItems) {
       partUnit: item.partUnit,
       quantity: item.quantity,
       unitPriceCents: item.unitPriceCents,
-      lineAmountCents: item.quantity * item.unitPriceCents,
+      lineAmountCents: multiplyCents(item.unitPriceCents, item.quantity),
       arrivedQuantity,
       remainingQuantity: item.quantity - arrivedQuantity,
     };
@@ -98,7 +105,7 @@ function serializePurchase(purchase: PurchaseWithItems) {
     status: purchase.status,
     remark: purchase.remark,
     createdBy: purchase.createdBy,
-    totalAmountCents: items.reduce((sum, item) => sum + item.lineAmountCents, 0),
+    totalAmountCents: sumCents(items.map((item) => item.lineAmountCents)),
     createdAt: purchase.createdAt.toISOString(),
     updatedAt: purchase.updatedAt.toISOString(),
     items,
@@ -190,6 +197,7 @@ export const purchaseRoutes: FastifyPluginAsync = async (app) => {
           });
 
           if (order.status === 'PENDING_PURCHASE') {
+            assertTransition(order.status, 'PURCHASING');
             await tx.order.update({ where: { id: order.id }, data: { status: 'PURCHASING' } });
           }
 

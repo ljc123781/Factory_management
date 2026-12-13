@@ -67,8 +67,10 @@
 - [x] A20：reliability 补 20 轮 `+1` 10→12；A32 补事务外失败审计断言
 - [x] 响应式 1440×900、1024×768、390×844：页头、利润汇总、表格滚动修复；6/6 通过
 - [x] README/operations 补干净安装、Node ≥22、回退与迁移风险；install-db 缺 zip 给下载地址
-- [x] feature-status v3.8、追溯表、PRD、SUBMISSION 同步为 25 条 M 已实现、239 项测试
-- [x] `tests/reports/M-acceptance-fixes.md`；全量 239 项、verify、tag `m-final`、源码包
+- [x] feature-status v3.9、追溯表、PRD、SUBMISSION 同步为 25 条 M 已实现、241 项测试
+- [x] 安全复核：金额上限 `AMOUNT_OVERFLOW`、登录失败 5 次/15 分钟限流、CSP/安全响应头、CORS 示例、死代码清理
+- [x] 前端路由懒加载 + antd 子模块拆包，去除单 chunk 过大警告；审计断言改为具体类型，HTTP JSON 夹具仍保留测试侧显式 any 边界
+- [x] `tests/reports/M-acceptance-fixes.md`；全量 241 项、verify、tag `m-final`、源码包
 
 ## T35：文档定稿与功能状态表（已完成）
 

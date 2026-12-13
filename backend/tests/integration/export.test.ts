@@ -64,7 +64,7 @@ async function createOrder(quantity: number, unitPriceCents: number) {
     }),
   });
   expect(response.status).toBe(201);
-  return ((await response.json()) as { data: { id: string; orderNo: string } }).data;
+  return ((await response.json() as any) as { data: { id: string; orderNo: string } }).data;
 }
 
 async function exportOrders(query = '', cookie = adminCookie) {
@@ -141,7 +141,7 @@ describe('GET /api/v1/exports/orders', () => {
 
     const listResponse = await api('/orders?search=CUS-EXPORT&pageSize=100');
     expect(listResponse.status).toBe(200);
-    const list = (await listResponse.json()) as {
+    const list = (await listResponse.json() as any) as {
       data: Array<{ orderNo: string; totalAmountCents: number }>;
       pagination: { total: number };
     };
@@ -186,7 +186,7 @@ describe('GET /api/v1/exports/orders', () => {
   it('rejects unknown export types', async () => {
     const response = await api('/exports/customers');
     expect(response.status).toBe(404);
-    const body = (await response.json()) as { error: { code: string } };
+    const body = (await response.json() as any) as { error: { code: string } };
     expect(body.error.code).toBe('NOT_FOUND');
   });
 

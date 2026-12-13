@@ -16,6 +16,7 @@ export const COST_FIELDS = [
   'saleUnitPriceCents',
   'unitPriceCents',
   'processPriceCents',
+  'processUnitPriceCents',
   'costCents',
   'totalCostCents',
   'profitCents',
@@ -37,11 +38,6 @@ export function projectFields<T extends object>(source: T, allowed: readonly str
     }
   }
   return result as Partial<T>;
-}
-
-/** Same as `projectFields`, for a list of rows. */
-export function projectList<T extends object>(source: readonly T[], allowed: readonly string[]): Array<Partial<T>> {
-  return source.map((row) => projectFields(row, allowed));
 }
 
 /**

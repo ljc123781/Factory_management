@@ -5,6 +5,7 @@ import { prisma } from '../common/db.js';
 import { notFound } from '../common/errors.js';
 import { requireRole } from '../auth/guards.js';
 import { ORDER_STATUS_LABELS } from '../orders/state.js';
+import { multiplyCents, sumCents } from '../common/money.js';
 
 /**
  * T28 (R19 M) — real-data exports.
@@ -162,9 +163,8 @@ export const exportRoutes: FastifyPluginAsync = async (app) => {
       for (const order of orders) {
         const product = productSummary(order.items);
         const quantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
-        const amountCents = order.items.reduce(
-          (sum, item) => sum + item.quantity * item.unitPriceCents,
-          0,
+        const amountCents = sumCents(
+          order.items.map((item) => multiplyCents(item.unitPriceCents, item.quantity)),
         );
         const unitPriceCents = order.items.length === 1 ? order.items[0]!.unitPriceCents : null;
 

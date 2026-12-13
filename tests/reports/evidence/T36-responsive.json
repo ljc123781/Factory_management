@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-01T14:01:58.148Z",
+  "startedAt": "2026-12-13T07:12:34.165Z",
   "orderNo": "ORD-20261201-0002",
   "viewports": {
     "dashboard_1440": {
@@ -47,6 +47,6 @@
     "dashboard_390": true,
     "order_390": true
   },
-  "finishedAt": "2026-12-01T14:02:06.998Z",
+  "finishedAt": "2026-12-13T07:12:44.118Z",
   "status": "PASS"
 }

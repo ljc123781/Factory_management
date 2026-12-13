@@ -115,7 +115,7 @@ describe('T26 order profit', () => {
   it('matches A22: 1250 sales, 252 purchase, 120 production, 878 profit and 70.24%', async () => {
     const response = await api(`/orders/${orderId}/profit`);
     expect(response.status).toBe(200);
-    const body = (await response.json()) as any;
+    const body = (await response.json() as any);
     expect(body.data).toMatchObject({
       orderNo: 'ORD-A22-0001',
       salesCents: 125_000,
@@ -160,7 +160,7 @@ describe('T26 order profit', () => {
       },
     });
 
-    const body = (await (await api(`/orders/${order.id}/profit`)).json()) as any;
+    const body = (await (await api(`/orders/${order.id}/profit`)).json() as any);
     expect(body.data).toMatchObject({ salesCents: 0, grossProfitCents: 0, grossMarginPercent: 0 });
   });
 

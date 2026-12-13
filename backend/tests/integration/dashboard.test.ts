@@ -116,13 +116,13 @@ beforeEach(async () => {
 
 describe('T30 dashboard', () => {
   it('returns zeroed, explicit data for an empty database', async () => {
-    const stats = (await (await api('/dashboard/order-stats')).json()) as any;
+    const stats = (await (await api('/dashboard/order-stats')).json() as any);
     expect(stats.data.totalOrders).toBe(0);
     expect(stats.data.scope).toBe('ALL_ORDERS');
     expect(stats.data.byStatus).toHaveLength(8);
     expect(stats.data.byStatus.every((row: any) => row.count === 0)).toBe(true);
 
-    const progress = (await (await api('/dashboard/production-progress')).json()) as any;
+    const progress = (await (await api('/dashboard/production-progress')).json() as any);
     expect(progress.data).toMatchObject({
       totalTasks: 0,
       statusCounts: { PENDING: 0, IN_PROGRESS: 0, COMPLETED: 0 },
@@ -133,7 +133,7 @@ describe('T30 dashboard', () => {
     });
     expect(progress.data.note).toContain('不计算每小时产能');
 
-    const profit = (await (await api('/dashboard/profit-stats')).json()) as any;
+    const profit = (await (await api('/dashboard/profit-stats')).json() as any);
     expect(profit.data).toMatchObject({
       orderCount: 0,
       salesCents: 0,
@@ -149,16 +149,16 @@ describe('T30 dashboard', () => {
   it('returns eight status counts whose sum and per-status values match the order list', async () => {
     for (const status of STATUSES) await createOrder(status);
 
-    const stats = (await (await api('/dashboard/order-stats')).json()) as any;
+    const stats = (await (await api('/dashboard/order-stats')).json() as any);
     expect(stats.data.totalOrders).toBe(8);
     expect(stats.data.byStatus.map((row: any) => row.status)).toEqual(STATUSES);
     for (const row of stats.data.byStatus) {
       expect(row.count).toBe(1);
-      const list = (await (await api(`/orders?status=${row.status}&pageSize=100`)).json()) as any;
+      const list = (await (await api(`/orders?status=${row.status}&pageSize=100`)).json() as any);
       expect(list.pagination.total).toBe(row.count);
     }
 
-    const all = (await (await api('/orders?pageSize=100')).json()) as any;
+    const all = (await (await api('/orders?pageSize=100')).json() as any);
     expect(all.pagination.total).toBe(stats.data.totalOrders);
   });
 
@@ -170,7 +170,7 @@ describe('T30 dashboard', () => {
     await createTask(second.order.id, second.item.id, 'COMPLETED', 40, 40);
     await createTask(third.order.id, third.item.id, 'PENDING', 10, 0);
 
-    const body = (await (await api('/dashboard/production-progress')).json()) as any;
+    const body = (await (await api('/dashboard/production-progress')).json() as any);
     expect(body.data).toMatchObject({
       totalTasks: 3,
       statusCounts: { PENDING: 1, IN_PROGRESS: 1, COMPLETED: 1 },
@@ -214,7 +214,7 @@ describe('T30 dashboard', () => {
     });
     await createOrder('PENDING_PURCHASE', 4, 10_000);
 
-    const body = (await (await api('/dashboard/profit-stats')).json()) as any;
+    const body = (await (await api('/dashboard/profit-stats')).json() as any);
     expect(body.data).toMatchObject({
       orderCount: 2,
       salesCents: 165_000,
@@ -235,7 +235,7 @@ describe('T30 dashboard', () => {
       grossProfitCents: 87_800,
       grossMarginBasisPoints: 7_024,
     });
-    const detail = (await (await api(`/orders/${full.order.id}/profit`)).json()) as any;
+    const detail = (await (await api(`/orders/${full.order.id}/profit`)).json() as any);
     expect(fullRow.grossProfitCents).toBe(detail.data.grossProfitCents);
     expect(fullRow.salesCents).toBe(detail.data.salesCents);
   });

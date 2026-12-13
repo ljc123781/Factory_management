@@ -4,7 +4,6 @@ import {
   assertNoFields,
   projectFields,
   projectForRole,
-  projectList,
 } from '../../src/auth/projection.js';
 
 const task = {
@@ -37,10 +36,6 @@ describe('projectFields', () => {
     ]);
     expect(result).toEqual({ id: 'x', active: false, count: 0, note: null });
     expect(Object.prototype.hasOwnProperty.call(result, 'missing')).toBe(false);
-  });
-
-  it('projects a list', () => {
-    expect(projectList([{ id: 'a', price: 1 }, { id: 'b', price: 2 }], ['id'])).toEqual([{ id: 'a' }, { id: 'b' }]);
   });
 
   it('does not copy inherited properties', () => {

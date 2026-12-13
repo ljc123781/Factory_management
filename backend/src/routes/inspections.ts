@@ -7,6 +7,7 @@ import { AppError, badRequest, conflict, notFound } from '../common/errors.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
 import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
+import { assertTransition } from '../orders/state.js';
 
 /**
  * Quality inspection (R09 M).
@@ -170,6 +171,7 @@ export const inspectionRoutes: FastifyPluginAsync = async (app) => {
           include: inspectionInclude,
         });
 
+        assertTransition('IN_PRODUCTION', 'PENDING_QC');
         await tx.order.update({
           where: { id: params.orderId },
           data: { status: 'PENDING_QC' },
@@ -384,6 +386,10 @@ export const inspectionRoutes: FastifyPluginAsync = async (app) => {
           include: inspectionInclude,
         });
 
+        if (existing.order.status !== 'PENDING_QC') {
+          throw conflict('ORDER_NOT_PENDING_QC', '订单当前不在待质检状态');
+        }
+        assertTransition(existing.order.status, 'QC_DONE');
         await tx.order.update({
           where: { id: existing.orderId },
           data: { status: 'QC_DONE' },

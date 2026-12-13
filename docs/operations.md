@@ -103,7 +103,15 @@ seed 的库名保护：`NODE_ENV=production` 需 `SEED_ALLOW_PRODUCTION=1`；非
 - **schema 不兼容时**：优先前向修复（新增兼容迁移）；无法前向修复时，只能恢复备份快照，并明确告知该时点之后的业务数据会丢失。
 - **回退演练边界**：M 版已演练数据库+附件恢复到隔离库（A33/A34），未演练应用二进制/部署版本回退（F 未选做）；因此本手册只声明数据恢复能力，不声明零停机回退能力。
 
-## 7. 日志与排查
+## 7. 安全与限额
+
+- 登录失败按 `IP + 邮箱` 内存计数，15 分钟窗口内 5 次失败后封禁 15 分钟；返回 `429 LOGIN_RATE_LIMITED` 与 `Retry-After`。进程重启会清空计数；多实例部署时应改用共享存储（M 版单实例）。
+- 全局响应头：`nosniff`、`frame-options DENY`、`referrer-policy no-referrer`、`permissions-policy`、`CSP default-src 'none'`；生产环境追加 HSTS。若未来引入外部静态资源，需要同步调整 CSP。
+- CORS：默认不启用；独立前端源通过 `CORS_ORIGINS` 精确列出，禁止 `*` 与凭据组合。
+- 金额/数量：数量 ≤ `1,000,000`，单价 ≤ 32 位整数；所有乘法与汇总经过 `money.ts`，溢出返回 `400 AMOUNT_OVERFLOW`。修改上限必须同时评估 `Int` 列范围与前端输入控件。
+- 会话：HttpOnly Cookie，服务端仅存 token 哈希；登录时清理过期会话。退出只撤销当前会话。
+
+## 8. 日志与排查
 
 - 数据库日志：`D:\data\factory-pg\server.log`（包含连接失败、认证失败、checkpoint）。
 - 后端日志：终端输出，含 `requestId`；接口错误响应也带 `requestId`。

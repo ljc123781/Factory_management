@@ -4,10 +4,16 @@ import { z } from 'zod';
 import { writeAudit } from '../common/audit.js';
 import { prisma } from '../common/db.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors.js';
+import {
+  MAX_LINE_QUANTITY,
+  MAX_UNIT_PRICE_CENTS,
+} from '../common/money.js';
 import { runIdempotent } from '../common/idempotency.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
+import { COST_FIELDS, projectForRole } from '../auth/projection.js';
 import { ORDER_EVENT_TYPES, recordOrderEvent } from '../orders/events.js';
+import { assertTransition } from '../orders/state.js';
 
 /**
  * Production dispatch and feedback (R07 M).
@@ -26,12 +32,16 @@ const dispatchSchema = z
     orderItemId: uuidSchema,
     departmentId: uuidSchema,
     processName: z.string().trim().min(1, '工艺名称不能为空').max(60, '工艺名称最多 60 个字符'),
-    quantity: z.number().int('生产数量必须为整数').positive('生产数量必须大于 0').max(1_000_000_000),
+    quantity: z
+      .number()
+      .int('生产数量必须为整数')
+      .positive('生产数量必须大于 0')
+      .max(MAX_LINE_QUANTITY, `生产数量不能超过 ${MAX_LINE_QUANTITY}`),
     processUnitPriceCents: z
       .number()
       .int('工艺单价必须为整数分')
       .min(0, '工艺单价不能为负数')
-      .max(1_000_000_000_000),
+      .max(MAX_UNIT_PRICE_CENTS, `工艺单价不能超过 ${MAX_UNIT_PRICE_CENTS} 分`),
     unitPriceVisible: z.boolean().default(false),
     sourcePartId: uuidSchema.optional(),
   })
@@ -39,7 +49,11 @@ const dispatchSchema = z
 
 const feedbackSchema = z
   .object({
-    quantity: z.number().int('反馈数量必须为整数').positive('反馈数量必须大于 0').max(1_000_000_000),
+    quantity: z
+      .number()
+      .int('反馈数量必须为整数')
+      .positive('反馈数量必须大于 0')
+      .max(MAX_LINE_QUANTITY, `反馈数量不能超过 ${MAX_LINE_QUANTITY}`),
     note: z.string().trim().max(500, '备注最多 500 个字符').nullable().optional(),
   })
   .strict();
@@ -64,7 +78,7 @@ function completedQuantity(task: { feedbacks: Array<{ quantity: number }> }): nu
 
 function serializeTask(task: ProductionWithRelations, includePrice: boolean) {
   const completed = completedQuantity(task);
-  return {
+  const payload = {
     id: task.id,
     orderId: task.orderId,
     orderNo: task.order.orderNo,
@@ -96,6 +110,10 @@ function serializeTask(task: ProductionWithRelations, includePrice: boolean) {
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
   };
+  const forbidden = includePrice
+    ? COST_FIELDS.filter((field) => field !== 'processUnitPriceCents')
+    : COST_FIELDS;
+  return projectForRole(payload, Object.keys(payload), forbidden);
 }
 
 function isUniqueOrderItemError(error: unknown): boolean {
@@ -219,6 +237,7 @@ export const productionRoutes: FastifyPluginAsync = async (app) => {
             include: productionInclude,
           });
 
+          assertTransition(order.status, 'IN_PRODUCTION');
           await tx.order.update({ where: { id: order.id }, data: { status: 'IN_PRODUCTION' } });
 
           await writeAudit(tx, {

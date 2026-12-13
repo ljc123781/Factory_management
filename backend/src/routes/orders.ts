@@ -3,6 +3,12 @@ import { z } from 'zod';
 import { writeAudit } from '../common/audit.js';
 import { prisma } from '../common/db.js';
 import { AppError, badRequest, notFound } from '../common/errors.js';
+import {
+  MAX_LINE_QUANTITY,
+  MAX_UNIT_PRICE_CENTS,
+  multiplyCents,
+  sumCents,
+} from '../common/money.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import type { AuthSession } from '../auth/session.js';
 import { nextOrderNo, shanghaiDateKey } from '../orders/order-number.js';
@@ -41,12 +47,16 @@ const createOrderSchema = z
       .array(
         z.object({
           partId: uuidSchema,
-          quantity: z.number().int('数量必须为整数').positive('数量必须大于 0').max(1_000_000_000),
+          quantity: z
+            .number()
+            .int('数量必须为整数')
+            .positive('数量必须大于 0')
+            .max(MAX_LINE_QUANTITY, `数量不能超过 ${MAX_LINE_QUANTITY}`),
           unitPriceCents: z
             .number()
             .int('单价必须为整数分')
             .min(0, '单价不能为负数')
-            .max(1_000_000_000_000),
+            .max(MAX_UNIT_PRICE_CENTS, `单价不能超过 ${MAX_UNIT_PRICE_CENTS} 分`),
         }),
       )
       .length(1, '当前版本每张订单只支持一个产品明细'),
@@ -91,7 +101,7 @@ function parseListQuery(request: FastifyRequest) {
 }
 
 function totalAmount(order: { items: Array<{ quantity: number; unitPriceCents: number }> }): number {
-  return order.items.reduce((sum, item) => sum + item.quantity * item.unitPriceCents, 0);
+  return sumCents(order.items.map((item) => multiplyCents(item.unitPriceCents, item.quantity)));
 }
 
 function serializeOrder(order: OrderWithItems) {
@@ -120,7 +130,7 @@ function serializeOrder(order: OrderWithItems) {
       productSpec: item.productSpec,
       quantity: item.quantity,
       unitPriceCents: item.unitPriceCents,
-      lineAmountCents: item.quantity * item.unitPriceCents,
+      lineAmountCents: multiplyCents(item.unitPriceCents, item.quantity),
     })),
   };
 }
@@ -380,7 +390,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         productName: item.productName,
         quantity: item.quantity,
         unitPriceCents: item.unitPriceCents,
-        amountCents: item.quantity * item.unitPriceCents,
+        amountCents: multiplyCents(item.unitPriceCents, item.quantity),
       }));
       const purchaseItems = order.purchaseOrders.flatMap((purchase) =>
         purchase.items.map((item) => ({
@@ -390,7 +400,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           partName: item.partName,
           quantity: item.quantity,
           unitPriceCents: item.unitPriceCents,
-          amountCents: item.quantity * item.unitPriceCents,
+          amountCents: multiplyCents(item.unitPriceCents, item.quantity),
         })),
       );
       const productionFeedbacks = order.productionOrders.flatMap((task) =>
@@ -400,13 +410,13 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
           processName: task.processName,
           quantity: feedback.quantity,
           processUnitPriceCents: task.processUnitPriceCents,
-          amountCents: feedback.quantity * task.processUnitPriceCents,
+          amountCents: multiplyCents(task.processUnitPriceCents, feedback.quantity),
         })),
       );
 
-      const salesCents = orderItems.reduce((total, item) => total + item.amountCents, 0);
-      const purchaseCents = purchaseItems.reduce((total, item) => total + item.amountCents, 0);
-      const productionCents = productionFeedbacks.reduce((total, item) => total + item.amountCents, 0);
+      const salesCents = sumCents(orderItems.map((item) => item.amountCents));
+      const purchaseCents = sumCents(purchaseItems.map((item) => item.amountCents));
+      const productionCents = sumCents(productionFeedbacks.map((item) => item.amountCents));
       const profit = computeProfit({ salesCents, purchaseCents, productionCents });
 
       return {

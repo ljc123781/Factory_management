@@ -4,6 +4,7 @@ import { prisma } from '../common/db.js';
 import { authenticate, requireRole } from '../auth/guards.js';
 import { ORDER_STATUS_LABELS } from '../orders/state.js';
 import { computeProfit } from '../orders/profit.js';
+import { multiplyCents, sumCents } from '../common/money.js';
 
 const ORDER_STATUSES = Object.keys(ORDER_STATUS_LABELS) as OrderStatus[];
 
@@ -111,28 +112,20 @@ export const dashboardRoutes: FastifyPluginAsync = async (app) => {
       });
 
       const byOrder = orders.map((order) => {
-        const salesCents = order.items.reduce(
-          (total, item) => total + item.quantity * item.unitPriceCents,
-          0,
+        const salesCents = sumCents(
+          order.items.map((item) => multiplyCents(item.unitPriceCents, item.quantity)),
         );
-        const purchaseCents = order.purchaseOrders.reduce(
-          (total, purchase) =>
-            total +
-            purchase.items.reduce(
-              (purchaseTotal, item) => purchaseTotal + item.quantity * item.unitPriceCents,
-              0,
-            ),
-          0,
+        const purchaseCents = sumCents(
+          order.purchaseOrders.flatMap((purchase) =>
+            purchase.items.map((item) => multiplyCents(item.unitPriceCents, item.quantity)),
+          ),
         );
-        const productionCents = order.productionOrders.reduce(
-          (total, task) =>
-            total +
-            task.feedbacks.reduce(
-              (feedbackTotal, feedback) =>
-                feedbackTotal + feedback.quantity * task.processUnitPriceCents,
-              0,
+        const productionCents = sumCents(
+          order.productionOrders.flatMap((task) =>
+            task.feedbacks.map((feedback) =>
+              multiplyCents(task.processUnitPriceCents, feedback.quantity),
             ),
-          0,
+          ),
         );
         const profit = computeProfit({ salesCents, purchaseCents, productionCents });
 
@@ -145,14 +138,11 @@ export const dashboardRoutes: FastifyPluginAsync = async (app) => {
         };
       });
 
-      const totals = byOrder.reduce(
-        (total, row) => ({
-          salesCents: total.salesCents + row.salesCents,
-          purchaseCents: total.purchaseCents + row.purchaseCents,
-          productionCents: total.productionCents + row.productionCents,
-        }),
-        { salesCents: 0, purchaseCents: 0, productionCents: 0 },
-      );
+      const totals = {
+        salesCents: sumCents(byOrder.map((row) => row.salesCents), 'salesCents'),
+        purchaseCents: sumCents(byOrder.map((row) => row.purchaseCents), 'purchaseCents'),
+        productionCents: sumCents(byOrder.map((row) => row.productionCents), 'productionCents'),
+      };
       const profit = computeProfit(totals);
 
       return {
