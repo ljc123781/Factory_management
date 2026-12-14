@@ -1,6 +1,6 @@
 # 接口合同
 
-版本：v1.5（2026-11-13，T32 审计）
+版本：v1.6（2026-12-14，T32 + 安全复核）
 适用范围：当前已实现的 `/api/v1` 接口。后续任务按同一格式追加，未实现的接口不会提前写入。
 
 ## 通用约定
@@ -57,6 +57,7 @@
 | 400 | `VALIDATION_ERROR` | 缺字段、邮箱格式错误 |
 | 401 | `INVALID_CREDENTIALS` | 未知邮箱、密码错误、账号停用（统一文案，防枚举） |
 | 403 | `ACCOUNT_MISCONFIGURED` | 密码正确，但角色与部门类别不匹配或部门停用 |
+| 429 | `LOGIN_RATE_LIMITED` | 同一 IP+邮箱 15 分钟内失败 5 次后的临时封禁；响应带 `Retry-After`（秒） |
 
 ### POST /api/v1/auth/logout
 
@@ -67,6 +68,13 @@
 成功 `200`，结构与登录成功一致。每次请求实时读取账号状态、角色与部门，不使用 JWT 缓存。
 
 失败 `401 UNAUTHENTICATED`（无 Cookie、过期、已撤销、账号停用、部门失配）；响应会清掉无效 Cookie。
+
+### 通用安全响应与脚本调用约束
+
+- 全局响应头：`x-content-type-options: nosniff`、`x-frame-options: DENY`、`referrer-policy: no-referrer`、`permissions-policy: camera=(), microphone=(), geolocation=()`、`content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'`；生产环境追加 `strict-transport-security: max-age=31536000; includeSubDomains`。
+- CORS 由 `CORS_ORIGINS` 精确配置，只允许白名单 Origin，并启用 credentials；不使用通配符。
+- 写接口金额以整数分计算，金额工具会在累加或转换时拒绝超出 PostgreSQL `INT4` 范围的值；不会回绕或截断。调用方应把 `AMOUNT_OVERFLOW` 作为输入错误处理。
+- 登录限流按 `IP + email` 计数，失败 5 次/15 分钟触发 429；客户端应遵守 `Retry-After`，不要自动无限重试。
 
 ## 授权约定
 
@@ -987,6 +995,8 @@ M 版不提供通用状态修改，也不支持撤销/删除。管理员调用�
 | code | 含义 |
 | --- | --- |
 | `VALIDATION_ERROR` | 请求参数不合法 |
+| `AMOUNT_OVERFLOW` | 金额或金额累加超出可存储范围 |
+| `LOGIN_RATE_LIMITED` | 登录尝试过于频繁，需按 `Retry-After` 等待 |
 | `INVALID_CREDENTIALS` | 登录凭据错误 |
 | `ACCOUNT_MISCONFIGURED` | 账号角色/部门配置冲突 |
 | `UNAUTHENTICATED` | 未登录或会话失效 |

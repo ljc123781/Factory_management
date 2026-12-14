@@ -103,11 +103,11 @@ export default function ProductionPage() {
 
   function openTask(task: ProductionTask) {
     setSelected(task);
-    setQuantity(task.remainingQuantity);
-    setNote('');
     setError(null);
     setSuccess(null);
     const stored = readAttempt(task.id);
+    setQuantity(stored?.quantity ?? task.remainingQuantity);
+    setNote(stored?.note ?? '');
     setUnknown(
       stored
         ? {

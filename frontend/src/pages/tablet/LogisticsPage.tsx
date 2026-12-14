@@ -118,10 +118,10 @@ export default function LogisticsPage() {
 
   function openItem(item: PendingArrival) {
     setSelected(item);
-    setQuantity(item.remainingQuantity);
-    setRemark('');
     setSuccess(null);
     const stored = readAttempt(item.purchaseItemId);
+    setQuantity(stored?.quantity ?? item.remainingQuantity);
+    setRemark(stored?.remark ?? '');
     setUnknown(
       stored
         ? {

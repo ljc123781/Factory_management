@@ -12,7 +12,7 @@
 
 **AI 建议**：AI 先判断是 Ant Design Steps 在响应式布局下复制了节点，建议改为统计 `.ant-steps-item-title` 或过滤隐藏元素。
 
-**人工判断**：过滤隐藏元素仍可能把事件时间线的节点算进来；更稳妥的是让业务组件发出稳定信号，而不是依赖 AntD 内部类名。检查 DOM 后发现事件 Timeline 的节点也带 `.ant-steps-item`，仅按类名无法区分。
+**人工判断**：过滤隐藏元素仍不可靠；更稳妥的是让业务组件发出稳定信号，而不是依赖 AntD 内部类名。复查当前组件，阶段使用 `Steps`，事件区使用 `Timeline`，事件节点并不使用 `.ant-steps-item`；当时统计到 22 的具体 DOM 未保留，不能把原因归结为“Timeline 也带该 class”。因此最终改为限定阶段容器，而不是继续依赖全局类名。
 
 **修改与验证**：在 `OrderTimeline.tsx` 的阶段 Steps 上加 `className="order-timeline-stages"`，脚本只统计该容器的**直接子节点**；同时把“修改中文标签后投影不变”的比较也限定在该容器。重跑 A23：`stepCount=9`、`eventCount=13`，13 项全过。
 

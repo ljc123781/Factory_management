@@ -1,15 +1,15 @@
 # 文档索引
 
-版本：v2.0 ｜ 更新：2026-12-01 ｜ 阶段：T36 + M 验收补强与响应式证据
+版本：v2.1 ｜ 更新：2026-12-14 ｜ 阶段：T36 + M 验收补强、响应式证据与文档复核
 
 | 文档 | 内容 | 版本/状态 |
 | --- | --- | --- |
 | [../PRD-factory.md](../PRD-factory.md) | 产品目标、角色、端到端流程、业务规则、M/F 边界、验收与限制 | v1.0（T35） |
-| [feature-status.md](feature-status.md) | R01–R27 的 M 实际完成度与证据；F 未选做 | v3.8（M 验收补强） |
+| [feature-status.md](feature-status.md) | R01–R27 的 M 实际完成度与证据；F 未选做 | v3.9（M 验收补强） |
 | [需求追溯表.csv](需求追溯表.csv) | 需求 → M/F → 接口 → 表 → 实现 → 测试/证据 → 状态/限制 | T35 定稿 |
-| [api-contract.md](api-contract.md) | 接口合同（方法、权限、Schema、错误码、幂等、响应头） | v1.5（T32） |
+| [api-contract.md](api-contract.md) | 接口合同（方法、权限、Schema、错误码、幂等、限流与安全响应头） | v1.6（T32 + 安全复核） |
 | [data-dictionary.md](data-dictionary.md) | 数据模型、约束、索引、派生口径、迁移 | v1.5（T32） |
-| [permissions.md](permissions.md) | 五角色资源/字段/文件权限矩阵 | T08 基线；T17–T31 增补 |
+| [permissions.md](permissions.md) | 五角色资源/字段/文件权限矩阵 | v1.1（T08 基线；T17–T36 复核） |
 | [operations.md](operations.md) | 启停、日志、迁移、受控 seed、备份恢复、回退风险、排错 | T36 + 回退说明 |
 | [ai-log.md](ai-log.md) | 5 个真实 AI 协作案例（问题、建议、判断、失败、复测） | v1.0（T35） |
 | [demo-script.md](demo-script.md) | 12–15 分钟演示顺序、预期数字、失败回退与不可声称能力 | v1.0（T36） |

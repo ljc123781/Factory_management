@@ -31,7 +31,7 @@
 | R24 重试与弱网 | M | 已实现（到货/生产/包装/发货在未知结果时保留幂等键与数量/备注草稿，刷新可恢复；登录/退出清除本机会话草稿，换操作人不继承；查询/同键重试回到原记录） | `frontend/src/lib/api.ts`、`frontend/src/pages/tablet/LogisticsPage.tsx`、`ProductionPage.tsx`、`PackingPage.tsx`、`ShippingPage.tsx`、`frontend/src/auth/AuthProvider.tsx`、`backend/src/routes/arrivals.ts`、`backend/src/common/idempotency.ts` | A07 覆盖到货；A31 包装/发货草稿与换人隔离 10/10 通过；A19 跨管理员同键重放 409；仍不提供自动同步队列（F 未选做） |
 | R25 可靠性 | M | 已实现（配置校验、统一错误、幂等执行器、审计、金额工具、真实 DB 事务；T25 增加 20 轮并发扣减/首建、同键并发、A32 故障注入套件） | `backend/src/common/idempotency.ts`、`audit.ts`、`backend/tests/integration/reliability.test.ts`、`inventory.test.ts` | 全量 30 文件 241 项通过；A19/A20/A32 已覆盖（含 +1 并发与失败审计断言）；金额上限与登录限流有单测/集成测试 |
 | R26 环境交付 | M | 已实现（干净 clone 安装、迁移、受控 seed、备份/恢复到隔离库；浏览器全流程、重启读回、第二会话可见、后端关闭错误态均已验收） | `scripts/backup.ps1`、`scripts/restore.ps1`、`backend/prisma/seed.ts`、`tests/reports/evidence/a33-a34-drill.mjs`、`tests/reports/evidence/t34-clean.mjs` | A33/A34 数据层 15 项、T34 浏览器 8/8 通过；备份 manifest 含 SHA-256 与 git commit，恢复不覆盖源库 |
-| R27 AI 与文档 | M | 已实现（PRD、README、AGENTS、CONSTRAINTS、接口/数据/权限/运营/状态文档、需求追溯表、5 个真实 AI 案例、演示脚本、提交说明、测试报告与证据） | `PRD-factory.md`、`README.md`、`SUBMISSION.md`、`AGENTS.md`、`CONSTRAINTS.md`、`docs/` | A35 文档审计 6 项通过；T36 彩排 16/16；README 首次启动命令在 T34 干净 clone 上实测；`docs/需求追溯表.csv` 覆盖 R01–R27；R24 已由 A31 补强；安全复核补充登录限流、CSP/安全头、金额上限与前端拆包，全部 F 未选做均如实标注 |
+| R27 AI 与文档 | M | 已实现（PRD、README、AGENTS、CONSTRAINTS、接口/数据/权限/运营/状态文档、需求追溯表、5 个真实 AI 案例、演示脚本、提交说明、测试报告与证据） | `PRD-factory.md`、`README.md`、`SUBMISSION.md`、`AGENTS.md`、`CONSTRAINTS.md`、`docs/` | A35 文档审计 6 项通过；T36 彩排 16/16；README 首次启动命令在 T34 干净 clone 上实测；`docs/需求追溯表.csv` 覆盖 R01–R27；R24 已补齐生产草稿恢复，A31 补强包装/发货；安全复核补充登录限流、CSP/安全头、金额上限与前端拆包，全部 F 未选做均如实标注 |
 
 ## F 状态
 
